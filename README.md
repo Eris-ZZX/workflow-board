@@ -108,3 +108,13 @@ npm run dev          # node --watch ...
 - [ ] 支持更多 `repos.yaml` 配置项（如 per-repo label 别名、显示字段裁剪）
 - [ ] 服务端可选启用 timeline cross-reference 关联 PR（减少 API 调用）+ 对应的 `linkedPRs` 合并
 - [ ] 看板列字段裁剪 / 拖拽 / 别名配置（不改变本仓只读边界）
+## 桌面端（Electron 薄壳）
+
+先配置 `.env`（同 Web），再：
+
+```bash
+npm install
+npm run desktop
+```
+
+会拉起本机看板服务并开窗口；关窗即停服务。卡片点进 GitHub 仍用系统浏览器。
