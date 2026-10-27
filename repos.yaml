@@ -1,0 +1,37 @@
+# 通用工作流看板 — 多仓配置骨架
+# 字段驱动看板读取各仓 GitHub Issue + wf* label。
+# path = 本机绝对路径（供 DSH / 本地脚本）；owner/repo = GitHub。
+# label 约定待产品侧补齐；当前为占位。
+
+repos:
+  - id: qe-workbench
+    name: QE工作台
+    owner: Eris-ZZX
+    repo: scq-ai-workbench
+    # 本机 path（已在 dsh 白名单）
+    path: "D:\\Users\\vox1814\\Desktop\\AIspace\\workbench\\260608-QEworkspace主应用"
+    # GitHub: https://github.com/Eris-ZZX/scq-ai-workbench
+    # 另有 gitlab: gylzlb/qeworkplace（看板默认用 GitHub Issues）
+    labels:
+      - wf  # TODO: 待补实际 wf label 前缀/名单
+
+  - id: pqe-platform
+    name: PQE/问题平台
+    owner: Eris-ZZX
+    repo: PQE-platform
+    path: "D:\\Users\\vox1814\\Desktop\\PQE-platform-20260818"
+    # GitHub: https://github.com/Eris-ZZX/PQE-platform
+    # 另有 gitlab origin: 013192/pro-max
+    labels:
+      - wf  # TODO: 待补实际 wf label 前缀/名单
+
+# 看板列字段（占位，实现时再定）
+# columns:
+#   - key: status
+#     title: 状态
+#   - key: title
+#     title: 标题
+#   - key: repo
+#     title: 仓库
+#   - key: updated_at
+#     title: 更新时间
