@@ -1,0 +1,17 @@
+{
+  "name": "workflow-board",
+  "version": "0.1.0",
+  "private": true,
+  "description": "通用工作流看板：中文只读多仓 GitHub Issue 看板（按 wf:* label 分列）",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --watch --env-file-if-exists=.env server/index.js",
+    "test": "node test/run.js"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
