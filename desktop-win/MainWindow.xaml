@@ -5,11 +5,14 @@
         Title="Workflow Board"
         Width="40" Height="140"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" ShowInTaskbar="True" WindowStartupLocation="Manual"
+        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="Manual"
         Topmost="True" UseLayoutRounding="True" SnapsToDevicePixels="True"
         FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="11"
         TextOptions.TextFormattingMode="Display"
-        PreviewKeyDown="Window_PreviewKeyDown">
+        PreviewKeyDown="Window_PreviewKeyDown"
+        PreviewMouseLeftButtonDown="Window_PreviewMouseLeftButtonDown"
+        PreviewMouseMove="Window_PreviewMouseMove"
+        PreviewMouseLeftButtonUp="Window_PreviewMouseLeftButtonUp">
 
     <Window.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVis" />
@@ -18,8 +21,7 @@
     <!-- 玻璃外壳：贴边侧直角、内侧圆角（圆角方向随贴左/贴右切换） -->
     <Border x:Name="Shell" Background="{StaticResource ShellBg}"
             BorderBrush="{StaticResource ShellStroke}" BorderThickness="1"
-            CornerRadius="10,0,0,10"
-            MouseLeftButtonDown="Shell_MouseLeftButtonDown">
+            CornerRadius="10,0,0,10">
 
         <Border.ContextMenu>
             <ContextMenu>
@@ -27,6 +29,7 @@
                 <MenuItem Header="贴右边" Click="DockRight_Click" />
                 <Separator />
                 <MenuItem Header="立即刷新" Click="Refresh_Click" />
+                <MenuItem Header="隐藏到托盘" Click="HideToTray_Click" />
                 <MenuItem Header="退出" Click="Exit_Click" />
             </ContextMenu>
         </Border.ContextMenu>
@@ -171,9 +174,8 @@
                             <ItemsControl x:Name="CardList" ItemsSource="{Binding Cards}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Style="{StaticResource CardSurface}"
-                                                ToolTip="{Binding ToolTipText}"
-                                                MouseLeftButtonDown="Card_MouseLeftButtonDown">
+                                        <Border x:Name="CardRoot" Style="{StaticResource CardSurface}"
+                                                ToolTip="{Binding ToolTipText}">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold"
                                                            Foreground="{StaticResource TextPrimary}"

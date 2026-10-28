@@ -82,6 +82,12 @@ dotnet run --project desktop-win
 
 若一个 issue 挂了多个 `wf:*`（违反约定），看板按 `repos.yaml` 的 `columns` 顺序取第一个命中的列。无 `wf:*` 的 open issue 不进入看板。
 
+### 增加 / 修改仓库
+
+编辑 `repos.yaml` 的 `repos` 段（`id` / `name` / `owner` / `repo`，可选本机 `path`，`labels` 照抄五个 `wf:*`）。本仓自己也已上板（`id: workflow-board`，名称「看板本仓」）。
+
+> ⚠️ **改完必须重启 Node 服务**：`/api/board` 的仓库清单在服务启动时读取一次（`server/index.js` 的模块级 `config`），**没有热重载**。只重启壳不够，得停掉旧 `node` 进程再 `npm start`；`/api/health` 会轻量重读配置，可用它核对仓库是否已生效。
+
 ## Issue 正文约定（在 QE / PQE 仓内维护）
 
 卡片会解析正文的 `## 标题` 分节；`## 结论` 缺失时卡片显示「（暂无结论）」：
@@ -106,12 +112,16 @@ dotnet run --project desktop-win
 
 ## 桌面壳行为（desktop-win）
 
-- 左右可贴边（默认贴右）：展开态顶栏两个小图标切换，或右键菜单「贴左边 / 贴右边」。贴边侧直角、内侧圆角。
+- **托盘常驻，不占任务栏**：`ShowInTaskbar=false`，任务栏无本应用按钮；关窗只隐藏到托盘（进程与轮询继续），只有托盘「退出」才真正结束。
+- 托盘菜单：显示/隐藏看板、贴左边、贴右边、立即刷新、开机自启（开关）、退出；左键点托盘图标 = 显示/隐藏。
+- **自由拖 + 近边才贴**：收起条与展开详情都能拖（按住空白处拖动）。松手时只有距工作区左/右边缘 **≤12 px** 才吸附贴边，否则保持浮动；离开边缘后不再被钉死。阈值在 `MainWindow.xaml.cs` 的 `SnapThreshold` 可调。
+- 显式钉边仍可用：顶栏两个小图标、右键菜单、托盘菜单「贴左边 / 贴右边」。贴边侧直角、内侧圆角；浮动时四角都圆。
 - 收起态：**约 40×140 px**，5 行对应全部 `wf:*` 列；每行 = 左侧颜色条 + 粗体计数 + 两字标签（待办 / 进行 / 评审 / 完成 / 阻塞）。
 - 展开态：**约 250×240 px**，左侧保留同一组 5 行竖排轨道（当前行高亮），右侧显示该状态的卡片（1–2 张可见，其余滚动）。
-- 点击同一行或窗口空白处收回；`Esc` 亦可收回；右键菜单可立即刷新 / 退出。
-- 卡片：圆角 + 标题（`#编号 标题`）/ 仓库 · 相对时间 / 灰色结论 / 幽灵按钮「打开 GitHub」；点该按钮用系统浏览器打开原 Issue。
+- 点击同一行或窗口空白处收回；`Esc` 亦可收回。
+- 卡片：圆角 + 标题（`#编号 标题`）/ 仓库 · 相对时间 / 灰色结论 / 幽灵按钮「打开 GitHub」；点该按钮用系统浏览器打开原 Issue（点卡片本体不会开浏览器）。
 - 启动时探测本机 board HTTP；未起则拉起 `node --env-file-if-exists=.env server/index.js`（工作目录为仓根）；壳退出默认不杀 server。
+- 开机自启写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WorkflowBoard`，只在托盘菜单里开关，不需要管理员权限。
 
 ### 状态配色（固定）
 
@@ -130,9 +140,9 @@ dotnet run --project desktop-win
 
 | 路径 | 说明 |
 |------|------|
-| `repos.yaml` | 多仓配置：QE / PQE 仓库 + `columns` 列定义 + wf label 约定 |
+| `repos.yaml` | 多仓配置：QE / PQE / 看板本仓 + `columns` 列定义 + wf label 约定 |
 | `server/` | 服务端：`index.js`(HTTP+聚合) / `github.js`(GitHub API) / `config.js`(配置+token) / `board.js`(分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
-| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/贴边/轨道/卡片) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与列表) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
+| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/拖拽/吸附/轨道/卡片) / `TrayIcon.cs`(托盘图标与菜单) / `AutoStart.cs`(开机自启) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与列表) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
 | `test/` | 单元测试（`npm test`，node:test） |
 
 ## 开发约定

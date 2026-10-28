@@ -43,6 +43,23 @@ repos:
       - wf:done
       - wf:blocked
 
+  # 看板自身也上板：本仓（workflow-board）的 issue 走同一套 wf:* 约定。
+  # 注意：改完本文件需**重启 Node 服务**才生效——server 启动时读一次配置，
+  # /api/board 无热重载（/api/health 会轻量重读，可用来核对仓库清单）。
+  - id: workflow-board
+    name: 看板本仓
+    owner: Eris-ZZX
+    repo: workflow-board
+    # 本机 path（与其它仓一致，供 DSH / 本地脚本）
+    path: "D:\\Users\\vox1814\\Desktop\\AIspace\\workbench\\workflow-board"
+    # GitHub: https://github.com/Eris-ZZX/workflow-board
+    labels:
+      - wf:backlog
+      - wf:doing
+      - wf:review
+      - wf:done
+      - wf:blocked
+
 # 看板列定义（服务端 /api/board 按此顺序输出；前端按此分列）
 columns:
   - key: backlog

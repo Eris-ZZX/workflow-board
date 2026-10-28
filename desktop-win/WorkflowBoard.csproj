@@ -6,9 +6,17 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- 托盘用 WinForms NotifyIcon；下面移除它自带的全局 using，避免与 WPF 的
+         Application / MessageBox / MouseEventHandler 等重名。 -->
+    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>WorkflowBoard</RootNamespace>
     <AssemblyName>WorkflowBoard</AssemblyName>
     <Version>0.1.0</Version>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
 </Project>
