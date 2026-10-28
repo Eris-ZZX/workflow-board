@@ -35,7 +35,7 @@ internal sealed class TrayIcon : IDisposable
         {
             ShowImageMargin = false,
             // 与深色玻璃一致的自绘配色，避免默认浅色菜单突兀。
-            Renderer = new DarkMenuRenderer(),
+            Renderer = DarkMenuRenderer.Instance,
             BackColor = Color.FromArgb(0x23, 0x24, 0x2B),
             ForeColor = Color.FromArgb(0xF3, 0xF4, 0xF8),
             Font = new Font("Microsoft YaHei UI", 9f),
@@ -174,9 +174,11 @@ internal sealed class TrayIcon : IDisposable
         _menu.Dispose();
     }
 
-    /// <summary>深色 ToolStrip 渲染器：仅用于托盘右键菜单。</summary>
+    /// <summary>深色 ToolStrip 渲染器：仅用于托盘右键菜单（单例，避免被菜单释放时连带 Dispose）。</summary>
     private sealed class DarkMenuRenderer : WinForms.ToolStripProfessionalRenderer
     {
+        internal static readonly DarkMenuRenderer Instance = new();
+
         private static readonly Color MenuBg = Color.FromArgb(0x23, 0x24, 0x2B);
         private static readonly Color HoverBg = Color.FromArgb(0x33, 0x35, 0x40);
         private static readonly Color TextFg = Color.FromArgb(0xF3, 0xF4, 0xF8);

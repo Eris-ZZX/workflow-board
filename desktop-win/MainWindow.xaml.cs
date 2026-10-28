@@ -35,6 +35,8 @@ public partial class MainWindow : Window
     private Point _dragOrigin;
     private bool _pressArmed;
     private bool _dragged;
+    private bool _suppressClick;
+    private bool _collapseOnRelease;
 
     public MainWindow()
     {
@@ -276,20 +278,28 @@ public partial class MainWindow : Window
     // —— 自由拖拽（收起条与展开详情都可用） ——
 
     /// <summary>
-    /// 窗口级 Preview 接管拖拽：按钮/滚动条上的按下不参与；
-    /// 移动超过系统阈值 → DragMove（可自由拖）；未移动就松手 → 视作点击。
+    /// 窗口级 Preview 接管拖拽：卡片/滚动条等自身有语义的元素不参与；
+    /// 五行轨道行可以参与拖拽（收起条几乎全被它们铺满），
+    /// 但拖动后的误触点击由 RailRow_Click 里的 ConsumeSuppressedClick 吃掉。
     /// </summary>
     private void Window_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        // 上一次拖动遗留的抑制标记只作用于紧随其后的那一次点击。
+        _suppressClick = false;
+
         if (IsInteractive(e.OriginalSource as DependencyObject))
         {
             _pressArmed = false;
+            _collapseOnRelease = false;
             return;
         }
 
         _dragOrigin = e.GetPosition(this);
         _pressArmed = true;
         _dragged = false;
+
+        // 只有「空白处」的单击才算收回；点在轨道行/按钮上由它们自己处理。
+        _collapseOnRelease = _vm.IsExpanded && !IsOnControl(e.OriginalSource as DependencyObject);
     }
 
     private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
@@ -298,6 +308,7 @@ public partial class MainWindow : Window
         if (e.LeftButton != MouseButtonState.Pressed)
         {
             _pressArmed = false;
+            _collapseOnRelease = false;
             return;
         }
 
@@ -306,9 +317,10 @@ public partial class MainWindow : Window
             Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
 
         _pressArmed = false;
+        _collapseOnRelease = false;
         _dragged = true;
 
-        // 拖动结束后再决定贴不贴边；DragMove 自身会阻塞到松开左键。
+        // DragMove 会阻塞到松开左键，之后才决定贴不贴边。
         try
         {
             DragMove();
@@ -318,9 +330,9 @@ public partial class MainWindow : Window
             // 鼠标在拖动真正开始前已抬起。
             return;
         }
-        // DragMove 已经吃掉了本次松手，所以在这里复位拖拽标记。
+
         _dragged = false;
-        _pressArmed = false;
+        _suppressClick = true;
         ResolveSnapAfterDrag();
     }
 
@@ -328,29 +340,23 @@ public partial class MainWindow : Window
     {
         if (!_pressArmed) return;
         _pressArmed = false;
+
         if (_dragged)
         {
             _dragged = false;
             return;
         }
 
-        // 未拖动即点击空白 → 收回（展开态）。
-        if (_vm.IsExpanded)
-        {
-            _vm.Collapse();
-            ApplyLayout();
-        }
+        if (!_collapseOnRelease) return;
+        _collapseOnRelease = false;
+
+        // 空白处单击 → 收回（展开态）。
+        _vm.Collapse();
+        ApplyLayout();
     }
 
-    /// <summary>窗口失焦或鼠标离开时清掉待定按压，避免状态残留到下一次点击。</summary>
-    private void Window_Deactivated(object? sender, EventArgs e)
-    {
-        _pressArmed = false;
-        _dragged = false;
-    }
-
-    /// <summary>按钮、滚动条、滚动箭头、卡片等自身有交互语义的元素不参与窗口拖拽。</summary>
-    private static bool IsInteractive(DependencyObject? source)
+    /// <summary>该次按下是否落在可点击控件上（按钮/滚动条/卡片等）。</summary>
+    private static bool IsOnControl(DependencyObject? source)
     {
         for (var node = source; node is not null; node = VisualTreeHelper.GetParent(node))
         {
@@ -358,6 +364,39 @@ public partial class MainWindow : Window
             if (node is FrameworkElement { Name: "CardRoot" }) return true;
         }
         return false;
+    }
+
+    /// <summary>窗口失焦或鼠标离开时清掉待定按压，避免状态残留到下一次点击。</summary>
+    private void Window_Deactivated(object? sender, EventArgs e)
+    {
+        _pressArmed = false;
+        _dragged = false;
+        _collapseOnRelease = false;
+    }
+
+    /// <summary>
+    /// 判断该元素是否「只能点击、不参与拖窗」。
+    /// 五行轨道的大块行（RailRow）刻意放行——收起条几乎全被它们铺满，
+    /// 否则整条就只剩 2px 的缝隙能拖。拖动后的误触点击另行抑制。
+    /// </summary>
+    private static bool IsInteractive(DependencyObject? source)
+    {
+        for (var node = source; node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is FrameworkElement { Name: "CardRoot" }) return true;
+            if (node is FrameworkElement { Name: "RailRow" }) continue;
+
+            if (node is ButtonBase or Thumb or ScrollBar) return true;
+        }
+        return false;
+    }
+
+    /// <summary>拖完窗口后，吃掉紧随其后的那一次 Click（否则会顺手展开/收起）。</summary>
+    private bool ConsumeSuppressedClick()
+    {
+        if (!_suppressClick) return false;
+        _suppressClick = false;
+        return true;
     }
 
     // —— 交互事件 ——
@@ -377,6 +416,7 @@ public partial class MainWindow : Window
     private void RailRow_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
+        if (ConsumeSuppressedClick()) return;
         if (sender is Button { Tag: string key })
         {
             _vm.ToggleExpand(key);
@@ -387,6 +427,7 @@ public partial class MainWindow : Window
     private void Collapse_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
+        if (ConsumeSuppressedClick()) return;
         _vm.Collapse();
         ApplyLayout();
     }

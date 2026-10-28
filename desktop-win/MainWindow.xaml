@@ -44,7 +44,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Style="{StaticResource RailRowCompact}" Tag="{Binding Key}"
+                        <Button x:Name="RailRow" Style="{StaticResource RailRowCompact}" Tag="{Binding Key}"
                                 Click="RailRow_Click" ToolTip="{Binding Title}">
                             <Grid>
                                 <Border Width="3" Height="14" CornerRadius="1.5"
@@ -111,7 +111,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Style="{StaticResource RailRowExpanded}" Tag="{Binding Key}"
+                            <Button x:Name="RailRow" Style="{StaticResource RailRowExpanded}" Tag="{Binding Key}"
                                     Click="RailRow_Click" ToolTip="{Binding Title}">
                                 <Grid>
                                     <Border x:Name="SelFill" CornerRadius="8" Margin="3,2"
