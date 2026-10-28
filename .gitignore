@@ -6,3 +6,10 @@ dist/
 .env
 .env.*
 !.env.example
+
+# desktop-win (WPF)
+desktop-win/bin/
+desktop-win/obj/
+desktop-win/App.xaml.g.cs
+*.user
+*.suo
