@@ -136,20 +136,9 @@ public partial class MainWindow : Window
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => _ = LoadBoardAsync();
 
-    // 顶栏空白处按下也走「点空白 → 收回」。
-    private void TopBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        e.Handled = true;
-        if (_vm.IsExpanded)
-        {
-            _vm.Collapse();
-            ApplyLayout();
-        }
-    }
-
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
-    // 点空白（展开态）→ 收回。
+    // 点空白（展开态）→ 收回。卡片与行按钮自行 Handled，不会冒泡到这里。
     private void Shell_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (!_vm.IsExpanded) return;
@@ -172,6 +161,9 @@ public partial class MainWindow : Window
         e.Handled = true;
         if (sender is Button { Tag: string url }) OpenUrl(url);
     }
+
+    /// <summary>卡片本体不参与「点空白收回」，避免拖滚动条/点卡片误收起。</summary>
+    private void Card_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
 
     private void OpenUrl(string? url)
     {

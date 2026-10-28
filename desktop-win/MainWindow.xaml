@@ -74,8 +74,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- 极简顶栏：贴边图标 + 同步状态 -->
-                <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="5,3,7,0" LastChildFill="False"
-                           MouseLeftButtonDown="TopBar_MouseLeftButtonDown">
+                <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="5,3,7,0" LastChildFill="False">
                     <Button x:Name="DockLeftButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
                             Click="DockLeft_Click" ToolTip="贴左边">
                         <Grid Width="12" Height="9">
@@ -173,7 +172,8 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource CardSurface}"
-                                                ToolTip="{Binding ToolTipText}">
+                                                ToolTip="{Binding ToolTipText}"
+                                                MouseLeftButtonDown="Card_MouseLeftButtonDown">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold"
                                                            Foreground="{StaticResource TextPrimary}"
