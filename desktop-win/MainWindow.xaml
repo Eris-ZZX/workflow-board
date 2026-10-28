@@ -33,7 +33,7 @@
 
         <Grid>
             <!-- ——— 收起态：5 行（颜色条 + 粗计数 + 两字标签） ——— -->
-            <ItemsControl x:Name="CollapsedList" ItemsSource="{Binding Columns}">
+            <ItemsControl x:Name="CollapsedList" Margin="0,2,0,2" ItemsSource="{Binding Columns}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="1" />
