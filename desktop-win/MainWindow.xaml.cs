@@ -1,9 +1,9 @@
 using System;
 using System.Diagnostics;
-using System.Net.Http;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 
 namespace WorkflowBoard;
@@ -14,9 +14,13 @@ public partial class MainWindow : Window
     private readonly BoardClient _client;
     private readonly CancellationTokenSource _cts = new();
     private readonly System.Windows.Threading.DispatcherTimer _timer;
+
     private const bool DefaultDockRight = true;
-    private const double DockedWidth = 60;
-    private const double DockedHeight = 300;
+    private const double CollapsedWidth = 40;
+    private const double CollapsedHeight = 140;
+    private const double ExpandedWidth = 250;
+    private const double ExpandedHeight = 240;
+
     private bool _dockedRight = DefaultDockRight;
 
     public MainWindow()
@@ -24,7 +28,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _vm;
         _client = new BoardClient(BoardClient.DefaultBaseUrl);
-        ApplyDockState();
+        ApplyLayout();
 
         _timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _timer.Tick += async (_, _) => await LoadBoardAsync();
@@ -48,7 +52,6 @@ public partial class MainWindow : Window
             "no-repo-root" => "未找到仓库根（无法拉起服务）",
             _ => "服务不可用: " + reason,
         };
-        ApplyDockState();
     }
 
     private async Task LoadBoardAsync()
@@ -57,7 +60,11 @@ public partial class MainWindow : Window
         {
             var board = await _client.GetBoardAsync(_cts.Token);
             _vm.ApplyBoard(board);
-            if (_vm.HasData) _vm.Status = "更新于 " + ShortTime(board?.FetchedAt);
+            _vm.Status = board is null ? "无数据" : "已同步";
+        }
+        catch (OperationCanceledException)
+        {
+            // 窗口关闭中，忽略。
         }
         catch (Exception ex)
         {
@@ -65,97 +72,110 @@ public partial class MainWindow : Window
         }
     }
 
-    private static string ShortTime(string? iso)
+    // —— 布局：收起 40×140 / 展开 250×240，贴边侧直角、内侧圆角 ——
+
+    private void ApplyLayout()
     {
-        if (string.IsNullOrWhiteSpace(iso)) return "";
-        return DateTime.TryParse(iso, out var d) ? d.ToLocalTime().ToString("HH:mm") : "";
+        var expanded = _vm.IsExpanded;
+        var newHeight = expanded ? ExpandedHeight : CollapsedHeight;
+        var newWidth = expanded ? ExpandedWidth : CollapsedWidth;
+
+        // 展开/收起时以垂直中心为锚点，避免窗口整体往下长。
+        var hadHeight = !double.IsNaN(Height) && Height > 0 && !double.IsNaN(Top);
+        if (hadHeight && Math.Abs(newHeight - Height) > 0.5)
+            Top -= (newHeight - Height) / 2;
+
+        Width = newWidth;
+        Height = newHeight;
+
+        CollapsedList.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+        ExpandedRoot.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+
+        // 贴右：圆角在左；贴左：圆角在右。
+        Shell.CornerRadius = _dockedRight ? new CornerRadius(10, 0, 0, 10) : new CornerRadius(0, 10, 10, 0);
+        DockRightButton.Opacity = _dockedRight ? 1 : 0.45;
+        DockLeftButton.Opacity = _dockedRight ? 0.45 : 1;
+
+        var wa = SystemParameters.WorkArea;
+        Left = _dockedRight ? wa.Right - Width : wa.Left;
+        Top = double.IsNaN(Top)
+            ? wa.Top + (wa.Height - Height) / 2
+            : Math.Max(wa.Top, Math.Min(Top, wa.Bottom - Height));
     }
-
-    // —— 贴边（精简骨架）：贴左/贴右、窄条宽度。完整贴边（吸附动画等）为后续优化 ——
-
-    private void ApplyDockState()
-    {
-        DockList.Visibility = _vm.IsExpanded ? Visibility.Collapsed : Visibility.Visible;
-        ExpandedPanel.Visibility = _vm.IsExpanded ? Visibility.Visible : Visibility.Collapsed;
-        if (!_vm.IsExpanded)
-        {
-            Width = DockedWidth;
-            Height = DockedHeight;
-            ResetLeftRight(_dockedRight ? SystemParameters.WorkArea.Right - Width : SystemParameters.WorkArea.Left, WindowsVerticalCenter());
-        }
-    }
-
-    private void ResetLeftRight(double x, double y)
-    {
-        Left = x;
-        Top = y;
-    }
-
-    private double WindowsVerticalCenter()
-        => SystemParameters.WorkArea.Top + (SystemParameters.WorkArea.Height - Height) / 2;
 
     private void DockLeft_Click(object sender, RoutedEventArgs e)
     {
         _dockedRight = false;
         _vm.Collapse();
-        ApplyDockState();
+        ApplyLayout();
     }
 
     private void DockRight_Click(object sender, RoutedEventArgs e)
     {
         _dockedRight = true;
         _vm.Collapse();
-        ApplyDockState();
+        ApplyLayout();
     }
 
-    private void DockLine_Click(object sender, RoutedEventArgs e)
+    private void RailRow_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         if (sender is Button { Tag: string key })
         {
             _vm.ToggleExpand(key);
-            ApplyExpanded();
+            ApplyLayout();
         }
     }
 
     private void Collapse_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         _vm.Collapse();
-        ApplyExpanded();
+        ApplyLayout();
     }
 
-    private void ApplyExpanded()
+    private void Refresh_Click(object sender, RoutedEventArgs e) => _ = LoadBoardAsync();
+
+    private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
+    // 点空白（展开态）→ 收回。卡片与行按钮自行 Handled，不会冒泡到这里。
+    private void Shell_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (_vm.IsExpanded)
+        if (!_vm.IsExpanded) return;
+        _vm.Collapse();
+        ApplyLayout();
+    }
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _vm.IsExpanded)
         {
-            ExpandedPanel.Visibility = Visibility.Visible;
-            DockList.Visibility = Visibility.Collapsed;
-            Width = 260;
-            Height = 420;
-            if (Width > SystemParameters.WorkArea.Width - 40) Width = SystemParameters.WorkArea.Width - 40;
-            if (Height > SystemParameters.WorkArea.Height - 40) Height = SystemParameters.WorkArea.Height - 40;
-            if (_dockedRight) Left = SystemParameters.WorkArea.Right - Width;
-            else Left = SystemParameters.WorkArea.Left;
-            Top = WindowsVerticalCenter();
-        }
-        else
-        {
-            ApplyDockState();
+            _vm.Collapse();
+            ApplyLayout();
+            e.Handled = true;
         }
     }
 
     private void OpenGitHub_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string url } && !string.IsNullOrWhiteSpace(url))
+        e.Handled = true;
+        if (sender is Button { Tag: string url }) OpenUrl(url);
+    }
+
+    /// <summary>卡片本体不参与「点空白收回」，避免拖滚动条/点卡片误收起。</summary>
+    private void Card_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
+    private void OpenUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        try
         {
-            try
-            {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "打开链接失败: " + ex.Message, "Workflow Board",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "打开链接失败: " + ex.Message, "Workflow Board",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -165,17 +185,15 @@ public partial class MainWindow : Window
         var src = (HwndSource?)PresentationSource.FromVisual(this);
         if (src is null) return;
         src.AddHook(WndProc);
+        NativeMethods.ApplyDarkChrome(src.Handle);
     }
 
-    // Sizing clip: 拉伸到屏幕外时钳制窗口尺寸（与窄条策略一致的简单防护）
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg is 0x0232 or 0x0234) // WM_SIZING / WM_SIZEMOVING
+        if (msg == NativeMethods.WM_DPICHANGED)
         {
-            NativeMethods.GetWindowRect(hwnd, out var rect);
-            var wa = SystemParameters.WorkArea;
-            if (rect.Width > wa.Width - 40) { Width = wa.Width - 40; }
-            if (rect.Height > wa.Height - 40) { Height = wa.Height - 40; }
+            // 跨屏 DPI 变化后重新贴合工作区边缘。
+            ApplyLayout();
         }
         return IntPtr.Zero;
     }

@@ -55,14 +55,7 @@ public sealed class IssueRow
     public List<string>? LinkedPRs { get; set; }
 }
 
-// —— 展示层视图模型 ——
-
-public sealed class ColumnVm
-{
-    public string Key { get; init; } = "";
-    public string Title { get; init; } = "";
-    public string CountText { get; init; } = "";
-}
+// —— 展示层视图模型（ColumnVm 见 ColumnVm.cs） ——
 
 public sealed class CardVm
 {
@@ -71,4 +64,5 @@ public sealed class CardVm
     public string Conclusion { get; init; } = "";
     public bool HasConclusion => !string.IsNullOrWhiteSpace(Conclusion);
     public string Url { get; init; } = "";
+    public string ToolTipText => string.IsNullOrWhiteSpace(Conclusion) ? MetaText : Conclusion;
 }
