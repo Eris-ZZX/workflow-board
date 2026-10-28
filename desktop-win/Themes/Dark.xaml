@@ -76,7 +76,6 @@
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="8,6" />
         <Setter Property="Margin" Value="0,0,0,6" />
-        <Setter Property="Cursor" Value="Hand" />
     </Style>
 
     <!-- 幽灵按钮（打开 GitHub） -->

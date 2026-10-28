@@ -173,8 +173,7 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource CardSurface}"
-                                                ToolTip="{Binding ToolTipText}"
-                                                MouseLeftButtonDown="Card_MouseLeftButtonDown">
+                                                ToolTip="{Binding ToolTipText}">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold"
                                                            Foreground="{StaticResource TextPrimary}"

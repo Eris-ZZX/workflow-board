@@ -167,12 +167,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Card_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        e.Handled = true;
-        if (sender is FrameworkElement { DataContext: CardVm card }) OpenUrl(card.Url);
-    }
-
     private void OpenGitHub_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
