@@ -15,7 +15,7 @@
 本仓由两部分组成：
 
 1. **Node 服务**（`server/`）：零依赖原生 HTTP 服务，聚合各仓 GitHub Issue，输出 `/api/board` 与 `/api/health`。GitHub token 只存在于服务端环境变量，**绝不进入任何响应体**。
-2. **桌面壳**（`desktop-win/`）：Windows 原生贴边看板。启动时探测本机 board 服务，未起则自动拉起；从 `/api/board` 拉数据，窄条显示各状态计数，点击展开卡片列表，打开 GitHub 用系统浏览器。壳退出**不杀** server（默认保留）。
+2. **桌面壳**（`desktop-win/`）：Windows 原生贴边看板。启动时探测本机 board 服务，未起则自动拉起；从 `/api/board` 拉数据，收起态窄条（约 40×140）显示各状态计数，点某状态展开（约 250×240）看该状态卡片，打开 GitHub 用系统浏览器。壳退出**不杀** server（默认保留）。
 
 > 技术选型说明：壳优先选 **WinUI 3**，但本机无 Windows App SDK / Windows Kits，无法脚手架编译；故当前实现为 **WPF**（`net10.0-windows`，模板可直接构建）。贴边/布局逻辑与数据模型均与 UI 框架解耦，后续可在 WinUI 3 环境迁移。
 
@@ -106,13 +106,25 @@ dotnet run --project desktop-win
 
 ## 桌面壳行为（desktop-win）
 
-- 左右可贴边窄条窗口（默认贴右），`贴左`/`贴右` 按钮切换。
-- 收起态：5 行极小计数行，对应全部 `wf:*` 列（`repos.yaml` 的 `columns`）。
-- 点击某一行：展开该状态的卡片列表（标题、仓库、链接等，列表可滚动）；再点同行或 ✕ 收回。
-- 打开 GitHub 用系统浏览器（`Process.Start` + shell）。
+- 左右可贴边（默认贴右）：展开态顶栏两个小图标切换，或右键菜单「贴左边 / 贴右边」。贴边侧直角、内侧圆角。
+- 收起态：**约 40×140 px**，5 行对应全部 `wf:*` 列；每行 = 左侧颜色条 + 粗体计数 + 两字标签（待办 / 进行 / 评审 / 完成 / 阻塞）。
+- 展开态：**约 250×240 px**，左侧保留同一组 5 行竖排轨道（当前行高亮），右侧显示该状态的卡片（1–2 张可见，其余滚动）。
+- 点击同一行或窗口空白处收回；`Esc` 亦可收回；右键菜单可立即刷新 / 退出。
+- 卡片：圆角 + 标题（`#编号 标题`）/ 仓库 · 相对时间 / 灰色结论 / 幽灵按钮「打开 GitHub」；点卡片或按钮都用系统浏览器打开原 Issue。
 - 启动时探测本机 board HTTP；未起则拉起 `node --env-file-if-exists=.env server/index.js`（工作目录为仓根）；壳退出默认不杀 server。
 
-> 骨架说明：当前为最小可编译骨架（占位 UI + 结构正确）；贴边动画、拖拽、吸附、系统托盘为后续迭代（见「下一步」）。
+### 状态配色（固定）
+
+| 状态 | 标签 | 颜色 |
+|------|------|------|
+| backlog | 待办 | 蓝 `#4C8DFF` |
+| doing | 进行中 | 琥珀 `#F0A93B` |
+| review | 评审中 | 紫 `#A78BFA` |
+| done | 已完成 | 青绿 `#2FC7A4` |
+| blocked | 阻塞 | 珊瑚 `#F2685E` |
+
+> 视觉：`Themes/Dark.xaml` 统一色板与控件模板（`#1B1C22` 半透明底、圆角卡片、细滚动条、暗色右键菜单）。
+> 无边框窗口用 `WindowStyle=None + AllowsTransparency`，因此无法叠加 DWM 亚克力模糊；玻璃感由半透明底色 + 圆角 Border 实现，`NativeMethods.ApplyDarkChrome` 只负责系统菜单/提示框配色。
 
 ## 目录
 
@@ -120,7 +132,7 @@ dotnet run --project desktop-win
 |------|------|
 | `repos.yaml` | 多仓配置：QE / PQE 仓库 + `columns` 列定义 + wf label 约定 |
 | `server/` | 服务端：`index.js`(HTTP+聚合) / `github.js`(GitHub API) / `config.js`(配置+token) / `board.js`(分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
-| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/贴边/列表) / `MainViewModel.cs`(状态) / `BoardClient.cs`(HTTP) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
+| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/贴边/轨道/卡片) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与列表) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
 | `test/` | 单元测试（`npm test`，node:test） |
 
 ## 开发约定
@@ -146,4 +158,4 @@ dotnet run --project desktop-win
 - [ ] 支持更多 `repos.yaml` 配置项（如 per-repo label 别名、显示字段裁剪）
 - [ ] 服务端可选启用 timeline cross-reference 关联 PR（减少 API 调用）+ 对应的 `linkedPRs` 合并
 - [ ] WinUI 3 迁移：本机具备 Windows App SDK / Windows Kits 后，将 `desktop-win` 迁至 WinUI 3（贴边窗口更适合 WinUI 的自定义非客户区），复用现有数据模型与 `/api/board` 消费逻辑
-- [ ] 壳端增强：贴边动画 / 拖拽吸附 / 系统托盘图标 / 点击空白收回 / 刷新按钮
+- [ ] 壳端增强：贴边动画 / 拖拽吸附 / 系统托盘图标 / 全局快捷键
