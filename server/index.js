@@ -1,28 +1,14 @@
 'use strict';
-// 看板 HTTP 服务：
-//   GET /            中文只读看板静态页（public/）
+// 看板 HTTP 服务（Node 原生，零运行时依赖）：
+//   GET /            API 概览（纯文本，便于 curl 自检）
 //   GET /api/board   聚合 JSON（五列分列，详见 README）
 //   GET /api/health  健康检查（仅返回配置概要与 token 状态，不泄漏 token 本体）
-// 全部响应仅来自本服务；GitHub token 仅存在于服务端环境变量，不进入任何前端可访问的响应体。
+// 响应仅来自本服务；GitHub token 只存在于服务端环境变量，不进入任何响应体。
+// 前端消费方：desktop-win/（WPF 贴边原生壳）；本仓不再内置网页前端。
 const http = require('node:http');
-const fs = require('node:fs');
-const path = require('node:path');
 const { loadConfig, readToken } = require('./config');
 const { fetchIssuesByLabels, fetchLinkedPRs } = require('./github');
 const { normalizeIssue, buildBoard } = require('./board');
-
-const ROOT = path.join(__dirname, '..');
-const PUBLIC_DIR = path.join(ROOT, 'public');
-const STATIC_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.ico': 'image/x-icon',
-  '.map': 'application/json; charset=utf-8',
-};
 
 let boardCache = null;
 let cacheError = null;
@@ -54,7 +40,7 @@ function loadConfigChecked() {
 const config = loadConfigChecked();
 
 // 并发限制：GitHub 未认证 60 req/h，认证 5000 req/h。
-// 多仓 × 多 label 的 search 调用可能打爆配额，这里做简单的并发/缓存保护。
+// 多仓 × 多 label 的拉取可能打爆配额，这里做简单的并发/缓存保护。
 let inFlight = false;
 async function refreshBoard(force = false) {
   const now = Date.now();
@@ -65,7 +51,7 @@ async function refreshBoard(force = false) {
   try {
     const issues = [];
     for (const repo of config.repos) {
-      // 每仓只查一次 search（labels 用 OR 查询），名单内的 wf:* 都命中。
+      // 每仓拉 open issues（labels 过滤在 github.js 内按 label 分别拉取去重）。
       const raw = await fetchIssuesByLabels(repo.owner, repo.repo, config.columns.map((c) => c.label), {
         maxPages: 2,
       });
@@ -135,33 +121,17 @@ function handleApiHealth(req, res) {
   });
 }
 
-function serveStatic(req, res, urlPath) {
-  let rel = decodeURIComponent(urlPath);
-  if (rel.endsWith('/')) rel += 'index.html';
-  if (rel === '/') rel = 'index.html';
-  rel = rel.replace(/^\/+/, ''); // 去掉前导 /，避免跨平台 path.join 丢根
-  // 防目录穿越
-  const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
-  if (!filePath.startsWith(PUBLIC_DIR + path.sep) && filePath !== PUBLIC_DIR) {
-    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Forbidden');
-    return;
-  }
-  fs.stat(filePath, (err, st) => {
-    if (err || !st.isFile()) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Not Found');
-      return;
-    }
-    const ext = path.extname(filePath).toLowerCase();
-    const type = STATIC_TYPES[ext] || 'application/octet-stream';
-    const stream = fs.createReadStream(filePath);
-    res.writeHead(200, {
-      'Content-Type': type,
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
-    });
-    stream.pipe(res);
-  });
+function handleRoot(req, res) {
+  const cfg = loadConfig();
+  const lines = [
+    'workflow-board API service',
+    `port: ${Number(process.env.PORT) || 3000}`,
+    `repos: ${cfg.repos.map((r) => r.repo).join(', ')}`,
+    'endpoints: GET /api/board, GET /api/health',
+    'client: desktop-win/ (WPF edge-dock shell)',
+  ];
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end(lines.join('\n'));
 }
 
 const server = http.createServer((req, res) => {
@@ -176,18 +146,15 @@ const server = http.createServer((req, res) => {
 
   if (pathname === '/api/board') return handleApiBoard(req, res);
   if (pathname === '/api/health') return handleApiHealth(req, res);
-  if (pathname.startsWith('/api/')) {
-    sendJson(res, 404, { ok: false, error: 'Not Found' });
-    return;
-  }
-  return serveStatic(req, res, pathname);
+  if (pathname === '/') return handleRoot(req, res);
+  sendJson(res, 404, { ok: false, error: 'Not Found' });
 });
 
 const PORT = Number(process.env.PORT) || 3000;
 server.listen(PORT, () => {
   console.log(`[workflow-board] http://localhost:${PORT}`);
   console.log(`[workflow-board] repos: ${config.repos.map((r) => r.repo).join(', ')}`);
-  console.log(`[workflow-board] token: ${readToken() ? '从环境变量读取（不出浏览器）' : '未设置（匿名只读，配额有限）'}`);
+  console.log(`[workflow-board] token: ${readToken() ? '从环境变量读取（不出浏览器/壳）' : '未设置（匿名只读，配额有限）'}`);
 });
 
 module.exports = { server, refreshBoard };
