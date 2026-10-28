@@ -76,7 +76,7 @@
                 <!-- 极简顶栏：贴边图标 + 同步状态 -->
                 <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="5,3,7,0" LastChildFill="False"
                            MouseLeftButtonDown="TopBar_MouseLeftButtonDown">
-                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}"
+                    <Button x:Name="DockLeftButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
                             Click="DockLeft_Click" ToolTip="贴左边">
                         <Grid Width="12" Height="9">
                             <Border BorderThickness="1" CornerRadius="2" Opacity="0.6"
@@ -85,7 +85,7 @@
                                     Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </Grid>
                     </Button>
-                    <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}"
+                    <Button x:Name="DockRightButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
                             Margin="1,0,0,0" Click="DockRight_Click" ToolTip="贴右边">
                         <Grid Width="12" Height="9">
                             <Border BorderThickness="1" CornerRadius="2" Opacity="0.6"
@@ -157,8 +157,9 @@
                                    TextTrimming="CharacterEllipsis" />
                         <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
                                 Click="Collapse_Click" ToolTip="收起 (Esc)">
-                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="7"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Path Width="6" Height="6" Stretch="Fill" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                  Data="M0,0 L6,6 M6,0 L0,6" />
                         </Button>
                     </DockPanel>
 

@@ -93,6 +93,8 @@ public partial class MainWindow : Window
 
         // 贴右：圆角在左；贴左：圆角在右。
         Shell.CornerRadius = _dockedRight ? new CornerRadius(10, 0, 0, 10) : new CornerRadius(0, 10, 10, 0);
+        DockRightButton.Opacity = _dockedRight ? 1 : 0.45;
+        DockLeftButton.Opacity = _dockedRight ? 0.45 : 1;
 
         var wa = SystemParameters.WorkArea;
         Left = _dockedRight ? wa.Right - Width : wa.Left;
