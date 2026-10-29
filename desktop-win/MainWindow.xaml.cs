@@ -128,13 +128,14 @@ public partial class MainWindow : Window
     private async Task EnsureServerAsync()
     {
         var reason = await ServerProbe.EnsureServerAsync(_client.Http, _cts.Token);
-        _vm.Status = reason switch
+        // 只写「服务」这一侧的提示；拉取结果由 LoadBoardAsync 决定，不能被这里覆盖。
+        _vm.SetStatusOnly(reason switch
         {
             "already-running" => "服务已运行",
             "started" => "已拉起服务",
             "no-repo-root" => "未找到仓库根（无法拉起服务）",
             _ => "服务不可用: " + reason,
-        };
+        });
     }
 
     private async Task LoadBoardAsync()
@@ -143,15 +144,21 @@ public partial class MainWindow : Window
         {
             var board = await _client.GetBoardAsync(_cts.Token);
             _vm.ApplyBoard(board);
-            _vm.Status = board is null ? "无数据" : "已同步";
         }
         catch (OperationCanceledException)
         {
             // 窗口关闭中，忽略。
         }
+        catch (BoardFetchException ex)
+        {
+            // 反序列化 / HTTP / 连接失败：顶栏必须变成失败态，不再假装「已同步」。
+            _vm.ApplyFailure(ex.InnerException is null
+                ? ex.Message
+                : ex.Message + "（" + ex.InnerException.Message + "）");
+        }
         catch (Exception ex)
         {
-            _vm.Status = "拉取失败: " + ex.Message;
+            _vm.ApplyFailure(ex.Message);
         }
     }
 
