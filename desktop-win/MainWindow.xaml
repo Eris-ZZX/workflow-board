@@ -97,9 +97,20 @@
                         </Grid>
                     </Button>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding SyncText}" FontSize="8"
-                               VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"
-                               ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis"
-                               MaxWidth="90" />
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding Status}" MaxWidth="90">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding SyncFailed}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </DockPanel>
 
                 <!-- 左轨道：同一组 5 行，选中行高亮 -->

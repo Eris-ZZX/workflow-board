@@ -6,6 +6,17 @@ using System.Runtime.CompilerServices;
 
 namespace WorkflowBoard;
 
+/// <summary>一次轮询的结果状态；决定顶栏文案与配色。</summary>
+public enum SyncState
+{
+    /// <summary>还没成功拉过（启动中）。</summary>
+    Pending,
+    /// <summary>最近一次拉取成功。</summary>
+    Ok,
+    /// <summary>最近一次拉取或反序列化失败。</summary>
+    Failed,
+}
+
 public sealed class MainViewModel : INotifyPropertyChanged
 {
     private string _status = "连接中…";
@@ -16,6 +27,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private bool _hasData;
     private string _expandedKey = "";
     private DateTime? _lastSyncedAt;
+    private SyncState _syncState = SyncState.Pending;
+    private string? _lastError;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -29,18 +42,65 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public string ExpandedHeader => IsExpanded ? $"{_expandedTitle} · {Cards.Count}" : "";
 
-    /// <summary>顶栏同步状态：已同步 · 刚刚 / 已同步 · 3 分钟前 / 未同步。</summary>
+    public SyncState SyncState
+    {
+        get => _syncState;
+        private set
+        {
+            if (_syncState == value) return;
+            _syncState = value;
+            Raise(nameof(SyncState));
+            Raise(nameof(SyncText));
+            Raise(nameof(SyncFailed));
+        }
+    }
+
+    /// <summary>失败态用于顶栏标红，成功/未同步时不做强调。</summary>
+    public bool SyncFailed => _syncState == SyncState.Failed;
+
+    /// <summary>最近一次失败原因（成功后会清空）。</summary>
+    public string? LastError
+    {
+        get => _lastError;
+        private set
+        {
+            if (_lastError == value) return;
+            _lastError = value;
+            Raise(nameof(LastError));
+        }
+    }
+
+    /// <summary>
+    /// 顶栏同步状态。失败时绝不再显示「已同步」——只报失败并保留上次成功时间供参考。
+    /// </summary>
     public string SyncText
     {
         get
         {
+            if (_syncState == SyncState.Failed)
+            {
+                return _lastSyncedAt is null
+                    ? "拉取失败"
+                    : $"拉取失败 · 上次 {ShortAge(_lastSyncedAt.Value)}";
+            }
+
             if (_lastSyncedAt is null) return "未同步";
+
             var age = DateTime.Now - _lastSyncedAt.Value;
             if (age < TimeSpan.FromSeconds(45)) return "已同步 · 刚刚";
             if (age < TimeSpan.FromMinutes(60)) return $"已同步 · {(int)age.TotalMinutes} 分钟前";
             if (age < TimeSpan.FromHours(24)) return $"已同步 · {(int)age.TotalHours} 小时前";
-            return _lastSyncedAt.Value.ToString("MM-dd HH:mm");
+            return "已同步 · " + _lastSyncedAt.Value.ToString("MM-dd HH:mm");
         }
+    }
+
+    private static string ShortAge(DateTime at)
+    {
+        var age = DateTime.Now - at;
+        if (age < TimeSpan.FromMinutes(1)) return "刚刚";
+        if (age < TimeSpan.FromMinutes(60)) return $"{(int)age.TotalMinutes} 分钟前";
+        if (age < TimeSpan.FromHours(24)) return $"{(int)age.TotalHours} 小时前";
+        return at.ToString("MM-dd HH:mm");
     }
 
     private BoardData? _lastBoard;
@@ -69,19 +129,52 @@ public sealed class MainViewModel : INotifyPropertyChanged
             .ToList();
     }
 
-    public void ApplyBoard(BoardData? board)
+    /// <summary>
+    /// 成功路径：用最新 board 全量替换列与卡片（关单的票因此消失）。
+    /// </summary>
+    public void ApplyBoard(BoardData board)
     {
         _lastBoard = board;
-        if (board is null)
-        {
-            HasData = false;
-            return;
-        }
         HasData = true;
         _lastSyncedAt = DateTime.Now;
+        LastError = null;
+        SyncState = SyncState.Ok;
+        Status = "已同步";
+
+        // 正在展开的列若在新 board 里已经不存在，就收起——否则会留下一个空的旧标题。
+        // 注意：列仍存在但 rows 为空（关掉最后一张票）不算这种情况，应显示「暂无卡片」。
+        if (IsExpanded && !ColumnExists(board, _expandedKey))
+        {
+            IsExpanded = false;
+            _expandedKey = "";
+            Cards = new();
+        }
+
         RebuildColumns();
-        if (IsExpanded) RefreshCards();
-        Raise(nameof(SyncText));
+        RefreshCards();
+        Raise(nameof(ExpandedHeader));
+        Raise(nameof(ShowEmpty));
+    }
+
+    private static bool ColumnExists(BoardData board, string key) =>
+        (board.Columns ?? new()).Any(c => c.Key == key);
+
+    /// <summary>
+    /// 失败路径：不改动已显示的列/卡片（避免闪成空白），但顶栏必须变成失败态，
+    /// 让用户看得出「这是旧数据」。
+    /// </summary>
+    public void ApplyFailure(string message)
+    {
+        LastError = message;
+        SyncState = SyncState.Failed;
+        Status = string.IsNullOrWhiteSpace(message) ? "拉取失败" : "拉取失败: " + message;
+    }
+
+    /// <summary>还没拉过（启动探测阶段）时的状态文案。</summary>
+    public void SetStatusOnly(string text)
+    {
+        Status = text;
+        if (_syncState != SyncState.Failed) Raise(nameof(SyncText));
     }
 
     private void RebuildColumns()

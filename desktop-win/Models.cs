@@ -2,6 +2,7 @@
 // 仅映射本壳展示所需的字段；全量字段见 README「API」一节。
 
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace WorkflowBoard;
 
@@ -52,7 +53,10 @@ public sealed class IssueRow
     public string? Task { get; set; }
     public string? Conclusion { get; set; }
     public string? DataNote { get; set; }
-    public List<string>? LinkedPRs { get; set; }
+
+    /// <summary>服务端固定输出数字数组（<c>[62]</c>），用转换器容忍字符串写法。</summary>
+    [JsonConverter(typeof(LinkedPrsConverter))]
+    public List<int>? LinkedPRs { get; set; }
 }
 
 // —— 展示层视图模型（ColumnVm 见 ColumnVm.cs） ——

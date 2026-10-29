@@ -17,6 +17,8 @@
     <SolidColorBrush x:Key="PressedBg" Color="#22FFFFFF" />
     <SolidColorBrush x:Key="SelectedBg" Color="#FF2C2E38" />
     <SolidColorBrush x:Key="MenuBg" Color="#FF23242B" />
+    <!-- 失败态提示色（与 blocked 珊瑚同源，但在深底上更亮一点保证可读） -->
+    <SolidColorBrush x:Key="DangerBrush" Color="#FFFF7B70" />
 
     <!-- 收起态计数行：颜色条 + 粗计数 + 两字标签 -->
     <Style x:Key="RailRowCompact" TargetType="Button">
