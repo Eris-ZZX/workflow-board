@@ -61,6 +61,56 @@ public sealed class IssueRow
 
 // —— 展示层视图模型（ColumnVm 见 ColumnVm.cs） ——
 
+// —— 跟踪仓选配（GET/PUT /api/repos、GET /api/github/repos）——
+
+public sealed class TrackedRepoDto
+{
+    public string? Id { get; set; }
+    public string? Name { get; set; }
+    public string? Owner { get; set; }
+    public string? Repo { get; set; }
+    public string? FullName { get; set; }
+    public string? Path { get; set; }
+    public List<string>? Labels { get; set; }
+}
+
+public sealed class TrackedReposResponse
+{
+    public bool Ok { get; set; }
+    public string? Error { get; set; }
+    public List<TrackedRepoDto>? Repos { get; set; }
+}
+
+public sealed class GithubRepoDto
+{
+    public string? Owner { get; set; }
+    public string? Repo { get; set; }
+    public string? FullName { get; set; }
+    public string? Description { get; set; }
+    public bool Private { get; set; }
+    public string? HtmlUrl { get; set; }
+    public bool Tracked { get; set; }
+}
+
+public sealed class GithubReposResponse
+{
+    public bool Ok { get; set; }
+    public string? Error { get; set; }
+    public string? Q { get; set; }
+    public int Page { get; set; }
+    public int PerPage { get; set; }
+    public bool HasMore { get; set; }
+    public List<GithubRepoDto>? Repos { get; set; }
+}
+
+/// <summary>写回 <c>PUT /api/repos</c> 的一项。path 不传，由服务端保留旧值或留空。</summary>
+public sealed class RepoRef
+{
+    public string Owner { get; set; } = "";
+    public string Repo { get; set; } = "";
+    public string? Name { get; set; }
+}
+
 public sealed class CardVm
 {
     public string Title { get; init; } = "";

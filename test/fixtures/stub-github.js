@@ -2,6 +2,8 @@
 // 用 GITHUB_API 指向本 stub，即可离线验证 server 聚合管线。
 // 支持：GET /repos/{o}/{r}/issues?state=&labels= （与 server/github.js 实际调用的接口一致）
 //       GET /repos/{o}/{r}/issues/{n}/timeline
+//       GET /user/repos                         （可见仓列表，供 /api/github/repos）
+//       GET /search/repositories?q=             （按名搜索）
 // 其它路径一律 404（防止误打真实 GitHub）。
 'use strict';
 const http = require('node:http');
@@ -81,7 +83,41 @@ const issues = [
 
 // 可切换的故障注入：failClosed=true 时 state=closed 的列表请求返回 500，
 // 用于验证「closed 侧失败只降级、open 数据照常上板」。
-const fail = { closed: false };
+// fail.repos=401/403/500 时，可见仓列表与搜索按该状态失败（不回显 Authorization）。
+const fail = { closed: false, repos: 0 };
+
+// 可见仓目录：故意把非 Eris-ZZX 放在最前，并凑满 31 条以便断言分页。
+// 每条都带 token 字段，服务端必须丢掉，不能出现在 /api/github/repos 里。
+function visibleCatalog() {
+  const named = [
+    { name: 'misc', owner: 'other-org', description: 'misc tool', private: false },
+    { name: 'scq-ai-workbench', owner: 'Eris-ZZX', description: 'QE', private: false },
+    { name: 'workflow-board', owner: 'Eris-ZZX', description: 'board', private: true },
+    { name: 'widget-lab', owner: 'Eris-ZZX', description: 'widgets and dials', private: false },
+  ];
+  const extras = [];
+  for (let i = 0; i < 27; i += 1) {
+    extras.push({ name: `extra-${i}`, owner: 'other-org', description: 'extra', private: false });
+  }
+  return named.concat(extras);
+}
+
+function toGithubRepo(entry) {
+  const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
+  const description = entry.name === 'workflow-board' && token
+    ? `board ${token}`
+    : entry.description;
+  return {
+    name: entry.name,
+    full_name: `${entry.owner}/${entry.name}`,
+    private: entry.private,
+    description,
+    owner: { login: entry.owner },
+    html_url: `https://github.com/${entry.owner}/${entry.name}`,
+    token: 'SHOULD_NOT_PASS',
+    permissions: { admin: true, pull: true },
+  };
+}
 
 function labelNames(it) {
   return (it.labels || []).map((l) => l.name || l);
@@ -128,6 +164,35 @@ const server = http.createServer((req, res) => {
       ]);
     }
     return send([]);
+  }
+
+  if (req.method === 'GET' && (u.pathname === '/user/repos' || u.pathname === '/search/repositories')) {
+    if (fail.repos) {
+      res.writeHead(fail.repos, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ message: 'stub repos failure' }));
+      return undefined;
+    }
+    const page = Math.max(1, Number(u.searchParams.get('page') || '1') || 1);
+    const perPage = Math.max(1, Number(u.searchParams.get('per_page') || '30') || 30);
+    let catalog = visibleCatalog();
+    if (u.pathname === '/search/repositories') {
+      const q = (u.searchParams.get('q') || '').toLowerCase();
+      catalog = catalog.filter((entry) => {
+        const hay = `${entry.owner}/${entry.name} ${entry.description}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+    const start = (page - 1) * perPage;
+    const slice = catalog.slice(start, start + perPage).map(toGithubRepo);
+    if (start + perPage < catalog.length) {
+      const next = new URL(u.pathname, 'http://127.0.0.1');
+      next.searchParams.set('page', String(page + 1));
+      res.setHeader('Link', `<${next.href}>; rel="next"`);
+    }
+    if (u.pathname === '/search/repositories') {
+      return send({ total_count: catalog.length, incomplete_results: false, items: slice });
+    }
+    return send(slice);
   }
 
   // 其他真实调用：404（防止误打真实 GitHub）

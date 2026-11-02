@@ -28,6 +28,7 @@ internal sealed class TrayIcon : IDisposable
         Action dockLeft,
         Action dockRight,
         Action refresh,
+        Action configureRepos,
         Action exit,
         Action toggleAutoStart)
     {
@@ -53,6 +54,7 @@ internal sealed class TrayIcon : IDisposable
             _dockLeft,
             _dockRight,
             new WinForms.ToolStripSeparator(),
+            new WinForms.ToolStripMenuItem("配置跟踪仓", null, (_, _) => configureRepos()),
             new WinForms.ToolStripMenuItem("立即刷新", null, (_, _) => refresh()),
             _autoStart,
             new WinForms.ToolStripSeparator(),

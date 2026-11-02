@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private bool _dockedRight = true;
 
     private Point _dragOrigin;
+    private int _pickerGate;
     private bool _pressArmed;
     private bool _dragged;
     private bool _suppressClick;
@@ -71,6 +72,7 @@ public partial class MainWindow : Window
             dockLeft: () => DockToEdge(right: false),
             dockRight: () => DockToEdge(right: true),
             refresh: () => _ = LoadBoardAsync(),
+            configureRepos: OpenRepoPicker,
             exit: ExitApp,
             toggleAutoStart: OnToggleAutoStart);
         _tray.BindVisibilityLabel(() => IsVisible ? "隐藏看板" : "显示看板");
@@ -113,6 +115,40 @@ public partial class MainWindow : Window
         _timer.Stop();
         Close();
         System.Windows.Application.Current?.Shutdown();
+    }
+
+    /// <summary>托盘「配置跟踪仓」：勾选可见仓，PUT 成功后立刻拉一次看板。</summary>
+    private void OpenRepoPicker()
+    {
+        if (Interlocked.Exchange(ref _pickerGate, 1) == 1) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            var restoreTopmost = Topmost;
+            Topmost = false;
+            try
+            {
+                var dlg = new RepoPickerWindow(_client) { Topmost = true };
+                var accepted = dlg.ShowDialog() == true;
+                if (accepted)
+                {
+                    _tray?.ShowBalloon("Workflow Board", "跟踪仓已更新，正在刷新看板。");
+                    _ = LoadBoardAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show(
+                    "打不开配置跟踪仓：" + ex.Message,
+                    "Workflow Board",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+            finally
+            {
+                Topmost = restoreTopmost;
+                Interlocked.Exchange(ref _pickerGate, 0);
+            }
+        }));
     }
 
     private void OnToggleAutoStart()

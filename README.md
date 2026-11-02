@@ -65,6 +65,9 @@ dotnet run --project desktop-win
 | `GET /` | 服务概览（纯文本自检） |
 | `GET /api/board` | 聚合 JSON：`{ ok, fetchedAt, total, columns: [{key,title,label,rows}] }` |
 | `GET /api/health` | 健康检查：配置概览 + token 是否已设置（不含 token 本体），含 `doneClosedDays` |
+| `GET /api/repos` | 当前跟踪仓（与内存中的 `repos.yaml` 一致）：`{ ok, repos: [{ id, name, owner, repo, fullName, path, labels }] }` |
+| `PUT /api/repos` | 用 `{ repos: [{ owner, repo, name? }] }` **合并写回**跟踪列表并热重载。去重键 `owner/repo`（大小写不敏感）；非法 body 返回 4xx |
+| `GET /api/github/repos?q=&page=` | 用服务端 token 拉一页可见仓，已跟踪的标 `tracked: true`。无 token 或 GitHub 401 时返回 401，响应不含 token 原文 |
 
 `/api/board` 每行结构：`{ id, repo, repoName, number, title, url, state, labels, wf, assignees[], updatedAt, createdAt, closedAt, task, conclusion, dataNote, linkedPRs[] }`。
 
@@ -104,9 +107,32 @@ dotnet run --project desktop-win
 
 编辑 `repos.yaml` 的 `repos` 段（`id` / `name` / `owner` / `repo`，可选本机 `path`，`labels` 照抄五个 `wf:*`）。本仓自己也已上板（`id: workflow-board`，名称「看板本仓」）。
 
+也可以不手改文件：托盘菜单「配置跟踪仓」搜索并勾选当前 token 可见的仓库，保存即 `PUT /api/repos`。
+
 `.env` / `.env.*` 已在 `.gitignore` 忽略（仅保留 `.env.example`）。**严禁提交真实 token**。
 
-> ⚠️ **改完必须重启 Node 服务**：`/api/board` 的仓库清单在服务启动时读取一次（`server/index.js` 的模块级 `config`），**没有热重载**。只重启壳不够，得停掉旧 `node` 进程再 `npm start`；`/api/health` 会轻量重读配置，可用它核对仓库与 `doneClosedDays` 是否已生效。
+### 配置跟踪仓（热重载）
+
+`PUT /api/repos` 按请求体里的跟踪列表**合并**进 `repos.yaml`：
+
+- 保留文件头注释、顶层 `doneClosedDays`、`columns` 整段，以及仍被勾选的仓库原文（本机 `path`、中文名、已有 labels、行内注释都不改）。
+- 取消勾选的仓库从列表移除。
+- 新仓写入默认 labels：`wf:backlog` / `wf:doing` / `wf:review` / `wf:done` / `wf:blocked`。`path` 可空，本功能不扫描本机目录。
+- 同一 `owner/repo`（忽略大小写）只留一条。列表不能为空。
+- 写盘后进程内热重载：下一次 `GET /api/board` 用新列表，不必重启 Node。`GET /api/health` 仍是每次读磁盘。
+
+`GET /api/github/repos` 在 `q` 为空时调用 GitHub `GET /user/repos`（当前 token 可见的仓），`q` 非空时走 `GET /search/repositories`。每一页都会把 owner `Eris-ZZX` 稳定排到前面。返回字段只有 `owner` / `repo` / `fullName` / `description` / `private` / `htmlUrl` / `tracked`。
+
+> 手改 `repos.yaml` 仍要重启 Node 后 `/api/board` 才换列表。托盘保存或 `PUT /api/repos` 不需要重启。
+
+```bash
+curl -s "http://localhost:3000/api/github/repos?q=&page=1"
+curl -s http://localhost:3000/api/repos
+# repos 是完整目标列表，没写上的仓会从文件里去掉。下面这组会保留当前三个仓的原文块。
+curl -s -X PUT http://localhost:3000/api/repos \
+  -H 'content-type: application/json' \
+  -d '{"repos":[{"owner":"Eris-ZZX","repo":"scq-ai-workbench"},{"owner":"Eris-ZZX","repo":"PQE-platform"},{"owner":"Eris-ZZX","repo":"workflow-board"}]}'
+```
 
 ## Issue 正文约定（在 QE / PQE 仓内维护）
 
@@ -133,7 +159,8 @@ dotnet run --project desktop-win
 ## 桌面壳行为（desktop-win）
 
 - **托盘常驻，不占任务栏**：`ShowInTaskbar=false`，任务栏无本应用按钮；关窗只隐藏到托盘（进程与轮询继续），只有托盘「退出」才真正结束。
-- 托盘菜单：显示/隐藏看板、贴左边、贴右边、立即刷新、开机自启（开关）、退出；左键点托盘图标 = 显示/隐藏。
+- 托盘菜单：显示/隐藏看板、贴左边、贴右边、配置跟踪仓、立即刷新、开机自启（开关）、退出；左键点托盘图标 = 显示/隐藏。
+- **配置跟踪仓**：搜索框 + 多选列表（已跟踪的预先勾选，翻页和换搜索词不会丢掉已选）。保存调用 `PUT /api/repos`，成功后刷新看板。网络失败、401、校验错误会显示在弹窗里，不关闭窗口。
 - **自由拖 + 近边才贴**：收起条与展开详情都能拖（按住空白处拖动）。松手时只有距工作区左/右边缘 **≤12 px** 才吸附贴边，否则保持浮动；离开边缘后不再被钉死。阈值在 `MainWindow.xaml.cs` 的 `SnapThreshold` 可调。
 - 显式钉边仍可用：顶栏两个小图标、右键菜单、托盘菜单「贴左边 / 贴右边」。贴边侧直角、内侧圆角；浮动时四角都圆。
 - 收起态：**约 40×140 px**，5 行对应全部 `wf:*` 列；每行 = 左侧颜色条 + 粗体计数 + 两字标签（待办 / 进行 / 评审 / 完成 / 阻塞）。
@@ -163,8 +190,8 @@ dotnet run --project desktop-win
 | 路径 | 说明 |
 |------|------|
 | `repos.yaml` | 多仓配置：QE / PQE / 看板本仓 + `columns` 列定义 + wf label 约定 + `doneClosedDays` |
-| `server/` | 服务端：`index.js`(HTTP+缓存) / `aggregate.js`(逐仓采集+closed 补充) / `github.js`(GitHub API) / `config.js`(配置+token+窗口天数) / `board.js`(归一化+分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
-| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/拖拽/吸附/轨道/卡片) / `TrayIcon.cs`(托盘图标与菜单) / `AutoStart.cs`(开机自启) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与同步态) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `LinkedPrsConverter.cs`(linkedPRs 容错) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
+| `server/` | 服务端：`index.js`(HTTP+缓存+跟踪仓热重载) / `repos.js`(跟踪列表合并写回) / `aggregate.js`(逐仓采集+closed 补充) / `github.js`(GitHub API，含可见仓列表) / `config.js`(配置+token+窗口天数) / `board.js`(归一化+分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
+| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/拖拽/吸附/轨道/卡片) / `TrayIcon.cs`(托盘图标与菜单) / `RepoPickerWindow.xaml(.cs)`(配置跟踪仓) / `AutoStart.cs`(开机自启) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与同步态) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `LinkedPrsConverter.cs`(linkedPRs 容错) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
 | `test/` | 单元测试 + 端到端聚合回归（`npm test`，node:test；`aggregate.test.js` 用本地 stub GitHub） |
 
 ## 开发约定

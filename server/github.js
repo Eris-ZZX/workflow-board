@@ -20,6 +20,15 @@ function tokenAuth() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+function githubHeaders() {
+  return {
+    'User-Agent': userAgent(),
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    ...tokenAuth(),
+  };
+}
+
 // 通用 GET：自动处理分页（最多 maxPages 页）与 403 限流提示。
 // opts: { url, token?, maxPages?, timeoutMs? }
 async function githubGet(url, opts = {}) {
@@ -33,12 +42,7 @@ async function githubGet(url, opts = {}) {
     const target = `${url}${sep}per_page=${pageSize}&page=${page}`;
     // eslint-disable-next-line no-await-in-loop
     const res = await fetch(target, {
-      headers: {
-        'User-Agent': userAgent(),
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        ...tokenAuth(),
-      },
+      headers: githubHeaders(),
       signal: AbortSignal.timeout(timeoutMs),
     });
 
@@ -116,4 +120,106 @@ async function fetchIssue(owner, repo, issueNumber, opts = {}) {
   return Array.isArray(data) ? data[0] : data;
 }
 
-module.exports = { githubGet, fetchIssuesByLabels, fetchLinkedPRs, fetchIssue };
+// 单次 GET（不自动翻页）。token 只放在 Authorization 头，调用方不得把响应原样外抛。
+async function githubFetch(url, opts = {}) {
+  const timeoutMs = opts.timeoutMs || 30000;
+  const res = await fetch(url, {
+    headers: githubHeaders(),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const text = await res.text();
+  let json = null;
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = null;
+    }
+  }
+  if (!res.ok) {
+    const err = new Error(`GitHub API ${res.status}`);
+    err.status = res.status;
+    err.rateLimit = res.headers.get('x-ratelimit-remaining');
+    throw err;
+  }
+  const link = res.headers.get('link') || '';
+  return { json, hasNext: /rel="next"/.test(link) };
+}
+
+// 只拷贝看板需要的字段，丢掉 permissions / token 等其余属性。
+function mapVisibleRepo(item) {
+  if (!item || typeof item !== 'object') return null;
+  const owner = item.owner && item.owner.login ? String(item.owner.login) : '';
+  const repo = item.name ? String(item.name) : '';
+  if (!owner || !repo) return null;
+  return {
+    owner,
+    repo,
+    fullName: item.full_name ? String(item.full_name) : `${owner}/${repo}`,
+    description: item.description ? String(item.description) : '',
+    private: Boolean(item.private),
+    htmlUrl: item.html_url ? String(item.html_url) : `https://github.com/${owner}/${repo}`,
+  };
+}
+
+// 拉一页「当前 token 可见」的仓库。
+// q 为空：GET /user/repos（认证用户能看到的仓）。
+// q 非空：GET /search/repositories（认证搜索含 token 可见的私有仓）。
+// 分页由调用方传 page；是否还有下一页看 Link 头，搜索接口再补 total_count。
+async function fetchVisibleRepos({ q = '', page = 1, perPage = 30 } = {}) {
+  const query = String(q || '').trim();
+  const params = new URLSearchParams();
+  params.set('per_page', String(perPage));
+  params.set('page', String(page));
+
+  let url;
+  if (!query) {
+    params.set('visibility', 'all');
+    params.set('affiliation', 'owner,collaborator,organization_member');
+    params.set('sort', 'updated');
+    params.set('direction', 'desc');
+    url = `${githubApiBase()}/user/repos?${params}`;
+  } else {
+    params.set('q', query);
+    params.set('sort', 'updated');
+    params.set('order', 'desc');
+    url = `${githubApiBase()}/search/repositories?${params}`;
+  }
+
+  const { json, hasNext } = await githubFetch(url);
+  let rawItems;
+  let hasMore = hasNext;
+  if (!query) {
+    if (!Array.isArray(json)) {
+      const err = new Error('GitHub 仓库列表格式异常');
+      err.status = 502;
+      throw err;
+    }
+    rawItems = json;
+  } else {
+    if (!json || !Array.isArray(json.items)) {
+      const err = new Error('GitHub 搜索结果格式异常');
+      err.status = 502;
+      throw err;
+    }
+    rawItems = json.items;
+    if (!hasMore && typeof json.total_count === 'number') {
+      hasMore = page * perPage < json.total_count;
+    }
+  }
+
+  return {
+    repos: rawItems.map(mapVisibleRepo).filter(Boolean),
+    hasMore,
+    perPage,
+  };
+}
+
+module.exports = {
+  githubGet,
+  fetchIssuesByLabels,
+  fetchLinkedPRs,
+  fetchIssue,
+  fetchVisibleRepos,
+  mapVisibleRepo,
+};

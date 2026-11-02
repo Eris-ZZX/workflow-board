@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 
@@ -89,6 +91,107 @@ public sealed class BoardClient : IDisposable
         }
     }
 
+    public Task<TrackedReposResponse> GetTrackedReposAsync(CancellationToken ct = default) =>
+        SendJsonAsync<TrackedReposResponse>(HttpMethod.Get, "/api/repos", null, ct);
+
+    public Task<GithubReposResponse> GetGithubReposAsync(string? query, int page, CancellationToken ct = default)
+    {
+        var path = "/api/github/repos?q=" + Uri.EscapeDataString(query ?? "") + "&page=" + page;
+        return SendJsonAsync<GithubReposResponse>(HttpMethod.Get, path, null, ct);
+    }
+
+    public Task<TrackedReposResponse> SaveTrackedReposAsync(IReadOnlyList<RepoRef> repos, CancellationToken ct = default)
+    {
+        return SendJsonAsync<TrackedReposResponse>(HttpMethod.Put, "/api/repos", new { repos }, ct);
+    }
+
+    private async Task<T> SendJsonAsync<T>(HttpMethod method, string path, object? body, CancellationToken ct)
+        where T : class
+    {
+        using var req = new HttpRequestMessage(method, path);
+        if (body is not null)
+        {
+            req.Content = new StringContent(
+                JsonSerializer.Serialize(body, _json),
+                Encoding.UTF8,
+                "application/json");
+        }
+
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (TaskCanceledException ex)
+        {
+            throw new RepoApiException("网络错误：请求超时", null, ex);
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new RepoApiException("网络错误：无法连接看板服务", null, ex);
+        }
+        catch (Exception ex)
+        {
+            throw new RepoApiException("网络错误：无法连接看板服务", null, ex);
+        }
+
+        using (resp)
+        {
+            var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            T? parsed = null;
+            try
+            {
+                parsed = JsonSerializer.Deserialize<T>(text, _json);
+            }
+            catch (JsonException)
+            {
+                parsed = null;
+            }
+
+            var error = ReadError(text);
+            if (!resp.IsSuccessStatusCode)
+                throw new RepoApiException(DescribeHttpFailure((int)resp.StatusCode, error), (int)resp.StatusCode);
+
+            if (parsed is null)
+                throw new RepoApiException("响应为空", (int)resp.StatusCode);
+
+            if (parsed is TrackedReposResponse tracked && !tracked.Ok)
+                throw new RepoApiException(string.IsNullOrWhiteSpace(tracked.Error) ? "服务返回 ok=false" : tracked.Error!, (int)resp.StatusCode);
+            if (parsed is GithubReposResponse github && !github.Ok)
+                throw new RepoApiException(string.IsNullOrWhiteSpace(github.Error) ? "服务返回 ok=false" : github.Error!, (int)resp.StatusCode);
+
+            return parsed;
+        }
+    }
+
+    private string? ReadError(string text)
+    {
+        try
+        {
+            var env = JsonSerializer.Deserialize<TrackedReposResponse>(text, _json);
+            return string.IsNullOrWhiteSpace(env?.Error) ? null : env!.Error;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string DescribeHttpFailure(int status, string? error)
+    {
+        var detail = string.IsNullOrWhiteSpace(error) ? "服务返回 HTTP " + status : error!;
+        return status switch
+        {
+            401 => "认证失败（401）：" + detail,
+            400 or 413 => detail,
+            _ => detail,
+        };
+    }
+
     public void Dispose() => _http.Dispose();
 }
 
@@ -96,4 +199,16 @@ public sealed class BoardClient : IDisposable
 public sealed class BoardFetchException : Exception
 {
     public BoardFetchException(string message, Exception? inner = null) : base(message, inner) { }
+}
+
+/// <summary>跟踪仓接口失败。Message 可直接显示；<see cref="StatusCode"/> 为 HTTP 状态（网络错误时为空）。</summary>
+public sealed class RepoApiException : Exception
+{
+    public int? StatusCode { get; }
+
+    public RepoApiException(string message, int? statusCode = null, Exception? inner = null)
+        : base(message, inner)
+    {
+        StatusCode = statusCode;
+    }
 }
