@@ -130,7 +130,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// 成功路径：用最新 board 全量替换列与卡片（关单的票因此消失）。
+    /// 成功路径：用最新 board 全量替换列与卡片。
+    /// 注意：closed 的 wf:done 票在窗口期内仍会出现在 done 列（服务端行为），不会因关单消失。
     /// </summary>
     public void ApplyBoard(BoardData board)
     {
@@ -270,13 +271,14 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Url = r.Url ?? "",
     };
 
-    /// <summary>卡片副标题：仓库名 · 相对更新时间。</summary>
+    /// <summary>卡片副标题：仓库名 · 相对更新时间（closed 项追加「已关闭」提示）。</summary>
     private static string BuildMeta(IssueRow r)
     {
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(r.RepoName)) parts.Add(r.RepoName!);
         var rel = RelativeTime(r.UpdatedAt);
         if (rel.Length > 0) parts.Add(rel);
+        if (string.Equals(r.State, "closed", StringComparison.OrdinalIgnoreCase)) parts.Add("已关闭");
         return string.Join(" · ", parts);
     }
 

@@ -3,9 +3,12 @@
 // 全部请求都带 Authorization: Bearer <token>（token 仅服务端 env 读取，不出浏览器）。
 // 仅 GET：拉取仓库 open issues、issue 的 timeline（取关联 PR 事件）、
 // issue 的 linked pull requests（GitHub 社区版未公开该 GraphQL 字段，用 timeline 事件替代）。
-// GITHUB_API 可用环境变量覆盖（GitHub Enterprise / 本地 stub 自测）。
 
-const GITHUB_API = process.env.GITHUB_API || 'https://api.github.com';
+// GITHUB_API 可用环境变量覆盖（GitHub Enterprise / 本地 stub 自测）。
+// 调用时解析而非模块加载时解析，便于测试内切到本地 stub。
+function githubApiBase() {
+  return process.env.GITHUB_API || 'https://api.github.com';
+}
 
 function userAgent() {
   return `workflow-board/1.0 (${process.platform}; node ${process.version})`;
@@ -59,16 +62,18 @@ async function githubGet(url, opts = {}) {
   return out;
 }
 
-// 拉取某个仓库的 open issues（按 label 过滤）。返回原始 issue 数组。
+// 拉取某个仓库的 issues（按 label + state 过滤）。返回原始 issue 数组。
+// opts.state: 'open'（默认）| 'closed' | 'all'；opts.maxPages 控制分页上限。
 async function fetchIssuesByLabels(owner, repo, labels, opts = {}) {
   // 按 label 分别拉 /repos/.../issues（比 search 更稳）。多 label 按 number 去重合并。
   const labelList = Array.isArray(labels) && labels.length ? labels : [''];
+  const state = opts.state || 'open';
   const byNumber = new Map();
   for (const label of labelList) {
     const qs = label
-      ? `state=open&labels=${encodeURIComponent(label)}`
-      : 'state=open';
-    const url = `${GITHUB_API}/repos/${owner}/${repo}/issues?${qs}`;
+      ? `state=${encodeURIComponent(state)}&labels=${encodeURIComponent(label)}`
+      : `state=${encodeURIComponent(state)}`;
+    const url = `${githubApiBase()}/repos/${owner}/${repo}/issues?${qs}`;
     // eslint-disable-next-line no-await-in-loop
     const arr = await githubGet(url, { ...opts, maxPages: opts.maxPages || 2 });
     for (const it of arr) {
@@ -83,7 +88,7 @@ async function fetchIssuesByLabels(owner, repo, labels, opts = {}) {
 // 从 issue 的 timeline 事件提取关联 PR 行：CrossReferenced 事件里的 source.issue
 // 若是 PR（含 pull_request 字段）即视为关联。返回 PR 对象数组（去重）。
 async function fetchLinkedPRs(owner, repo, issueNumber, opts = {}) {
-  const url = `${GITHUB_API}/repos/${owner}/${repo}/issues/${issueNumber}/timeline`;
+  const url = `${githubApiBase()}/repos/${owner}/${repo}/issues/${issueNumber}/timeline`;
   const events = await githubGet(url, { ...opts, maxPages: 1 });
   const prs = [];
   const seen = new Set();
@@ -106,7 +111,7 @@ async function fetchLinkedPRs(owner, repo, issueNumber, opts = {}) {
 
 // 取单个 issue 详情（含 assignees、labels 的完整结构）。
 async function fetchIssue(owner, repo, issueNumber, opts = {}) {
-  const url = `${GITHUB_API}/repos/${owner}/${repo}/issues/${issueNumber}`;
+  const url = `${githubApiBase()}/repos/${owner}/${repo}/issues/${issueNumber}`;
   const data = await githubGet(url, { ...opts, maxPages: 1 });
   return Array.isArray(data) ? data[0] : data;
 }
