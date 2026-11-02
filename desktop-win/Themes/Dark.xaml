@@ -19,6 +19,8 @@
     <SolidColorBrush x:Key="MenuBg" Color="#FF23242B" />
     <!-- 失败态提示色（与 blocked 珊瑚同源，但在深底上更亮一点保证可读） -->
     <SolidColorBrush x:Key="DangerBrush" Color="#FFFF7B70" />
+    <!-- 次级强调（「已跟踪」等徽标文字） -->
+    <SolidColorBrush x:Key="AccentSoft" Color="#FF7BA8FF" />
 
     <!-- 收起态计数行：颜色条 + 粗计数 + 两字标签 -->
     <Style x:Key="RailRowCompact" TargetType="Button">
@@ -271,6 +273,101 @@
                             CornerRadius="5" Padding="{TemplateBinding Padding}">
                         <ContentPresenter />
                     </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ===== 「配置跟踪仓」弹窗专用 ===== -->
+
+    <!-- 主按钮（保存）：与 doing 琥珀同源的强调色 -->
+    <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource AccentSoft}" />
+        <Setter Property="Foreground" Value="#FF14161C" />
+        <Setter Property="FontSize" Value="10.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="14,6" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.72" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource CardStroke}" />
+                            <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- 多选行：整行可点，勾选框用自绘方块（默认勾在深色下几乎看不见） -->
+    <Style x:Key="RepoPickCheckBox" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="7,6" Margin="0,1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border x:Name="Box" Grid.Column="0" Width="14" Height="14"
+                                    CornerRadius="3.5" VerticalAlignment="Center" Margin="0,0,9,0"
+                                    Background="Transparent" BorderThickness="1.2"
+                                    BorderBrush="{StaticResource TextMuted}">
+                                <Path x:Name="Tick" Width="8" Height="8" Stretch="Uniform"
+                                      Visibility="Collapsed"
+                                      Stroke="{StaticResource ShellBg}" StrokeThickness="2"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                      Data="M1,4.5 L3.4,7 L7,1.4" />
+                            </Border>
+
+                            <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBg}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource AccentSoft}" />
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource AccentSoft}" />
+                            <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 深色输入框（搜索） -->
+    <Style TargetType="TextBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="CaretBrush" Value="{StaticResource TextPrimary}" />
+        <Setter Property="SelectionBrush" Value="{StaticResource AccentSoft}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"
+                                  HorizontalScrollBarVisibility="Hidden"
+                                  VerticalScrollBarVisibility="Hidden" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

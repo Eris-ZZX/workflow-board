@@ -18,6 +18,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly WinForms.ToolStripMenuItem _dockLeft;
     private readonly WinForms.ToolStripMenuItem _dockRight;
     private readonly WinForms.ToolStripMenuItem _autoStart;
+    private readonly WinForms.ToolStripMenuItem _configureRepos;
 
     private Func<string> _visibilityLabel = () => "显示看板";
     private bool _dockedLeftActive;
@@ -28,6 +29,7 @@ internal sealed class TrayIcon : IDisposable
         Action dockLeft,
         Action dockRight,
         Action refresh,
+        Action configureRepos,
         Action exit,
         Action toggleAutoStart)
     {
@@ -45,6 +47,7 @@ internal sealed class TrayIcon : IDisposable
         _dockLeft = new WinForms.ToolStripMenuItem("贴左边", null, (_, _) => dockLeft());
         _dockRight = new WinForms.ToolStripMenuItem("贴右边", null, (_, _) => dockRight());
         _autoStart = new WinForms.ToolStripMenuItem("开机自启", null, (_, _) => toggleAutoStart());
+        _configureRepos = new WinForms.ToolStripMenuItem("配置跟踪仓…", null, (_, _) => configureRepos());
 
         _menu.Items.AddRange(new WinForms.ToolStripItem[]
         {
@@ -54,6 +57,7 @@ internal sealed class TrayIcon : IDisposable
             _dockRight,
             new WinForms.ToolStripSeparator(),
             new WinForms.ToolStripMenuItem("立即刷新", null, (_, _) => refresh()),
+            _configureRepos,
             _autoStart,
             new WinForms.ToolStripSeparator(),
             new WinForms.ToolStripMenuItem("退出", null, (_, _) => exit()),
