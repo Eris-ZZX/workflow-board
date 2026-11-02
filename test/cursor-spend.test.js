@@ -222,7 +222,9 @@ test('getCursorSpend: 产品拆分优先，限额 601，返回值不含 token', 
   assert.equal(spend.ok, true);
   assert.equal(spend.grokBotSpend, 34);
   assert.equal(spend.cursorSpend, 73);
+  assert.equal(spend.totalSpend, 107);
   assert.equal(spend.spendLimit, 601);
+  assert.equal(spend.percent, 17.8);
   assert.equal(spend.text, 'Bot $34 · Cursor $73 · 限 $601');
   assert.equal(spend.source, 'daily-spend');
   assert.equal(spend.cached, false);
@@ -490,6 +492,9 @@ before(async () => {
   rememberEnv('REPOS_YAML');
   rememberEnv('GITHUB_TOKEN');
   rememberEnv('GH_TOKEN');
+  rememberEnv('WORKFLOW_BOARD_SECRETS_PATH');
+  rememberEnv('SHOKZAI_KEYS');
+  rememberEnv('GATEWAY_KEYS');
 
   const ghPort = await stubGithub.listen(0);
   const upPort = await new Promise((resolve) => {
@@ -502,7 +507,11 @@ before(async () => {
   delete process.env.GITHUB_TOKEN;
   delete process.env.GH_TOKEN;
   delete process.env.CURSOR_SESSION_TOKEN;
+  delete process.env.SHOKZAI_KEYS;
+  delete process.env.GATEWAY_KEYS;
+  process.env.WORKFLOW_BOARD_SECRETS_PATH = path.join(tmpDir, 'no-such-secrets.json');
   clearSpendCache();
+  require('../server/secrets').clearSecretCache();
 
   const { handleRequest, reloadConfig } = require('../server/index');
   reloadConfig();
@@ -560,7 +569,9 @@ test('GET /api/cursor/spend: 三项映射 + 缓存 + token 只在上行 Cookie',
   assert.equal(first.json.ok, true);
   assert.equal(first.json.grokBotSpend, 34);
   assert.equal(first.json.cursorSpend, 73);
+  assert.equal(first.json.totalSpend, 107);
   assert.equal(first.json.spendLimit, 601);
+  assert.equal(first.json.percent, 17.8);
   assert.equal(first.json.text, 'Bot $34 · Cursor $73 · 限 $601');
   assert.equal(first.json.cached, false);
   assert.equal(first.text.includes(TOKEN), false);

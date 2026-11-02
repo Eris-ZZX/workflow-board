@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -159,6 +160,97 @@ public sealed class BoardClient : IDisposable
     {
         Ok = false,
         Error = message,
+    };
+
+    /// <summary>
+    /// 各网关 key 的剩余/上限/已用%。失败返回 <c>Ok=false</c>，不抛进看板同步路径。
+    /// </summary>
+    public async Task<GatewayBalances> GetGatewayBalancesAsync(CancellationToken ct = default)
+    {
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await _http.GetAsync("/api/gateway/balances", ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return GatewayFailure("网关余额拉取失败");
+        }
+
+        using (resp)
+        {
+            string text;
+            try
+            {
+                text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                return GatewayFailure("网关余额拉取失败");
+            }
+
+            GatewayBalances? data = null;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(text))
+                    data = JsonSerializer.Deserialize<GatewayBalances>(text, _json);
+            }
+            catch (JsonException)
+            {
+                data = null;
+            }
+
+            if (data is null)
+                return GatewayFailure("网关余额拉取失败");
+            if (!resp.IsSuccessStatusCode || !data.Ok)
+            {
+                return new GatewayBalances
+                {
+                    Ok = false,
+                    Error = string.IsNullOrWhiteSpace(data.Error) ? "网关余额拉取失败" : data.Error,
+                    Code = data.Code,
+                    Items = new(),
+                };
+            }
+            return data;
+        }
+    }
+
+    /// <summary>通知服务重读本机密钥文件。body 固定为空对象，不传任何密钥。</summary>
+    public async Task<bool> ReloadSecretsAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/api/secrets/reload")
+            {
+                Content = new StringContent("{}", Encoding.UTF8, "application/json"),
+            };
+            using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+            return resp.IsSuccessStatusCode;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static GatewayBalances GatewayFailure(string message) => new()
+    {
+        Ok = false,
+        Error = message,
+        Items = new(),
     };
 
     public void Dispose() => _http.Dispose();

@@ -150,9 +150,36 @@ public sealed class CursorSpendInfo
     public bool Ok { get; set; }
     public double? GrokBotSpend { get; set; }
     public double? CursorSpend { get; set; }
+    /// <summary>Grok Bot + Cursor（含云端智能体）。圆环用它相对 <see cref="SpendLimit"/>。</summary>
+    public double? TotalSpend { get; set; }
     public double? SpendLimit { get; set; }
+    /// <summary>已用占限额的百分比。限额缺失时为 null。</summary>
+    public double? Percent { get; set; }
     public string? Text { get; set; }
     public string? Error { get; set; }
     public string? Code { get; set; }
     public string? AsOf { get; set; }
+}
+
+/// <summary>GET /api/gateway/balances。每把网关 key 一个圆环，响应里没有 key 明文。</summary>
+public sealed class GatewayBalances
+{
+    public bool Ok { get; set; }
+    public string? Error { get; set; }
+    public string? Code { get; set; }
+    public string? AsOf { get; set; }
+    public List<GatewayBalanceItem>? Items { get; set; }
+}
+
+public sealed class GatewayBalanceItem
+{
+    public string? Id { get; set; }
+    public string? Name { get; set; }
+    public bool Ok { get; set; }
+    public double? Remaining { get; set; }
+    public double? Limit { get; set; }
+    public double? Used { get; set; }
+    public double? Percent { get; set; }
+    public string? Error { get; set; }
+    public string? Code { get; set; }
 }

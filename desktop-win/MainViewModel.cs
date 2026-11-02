@@ -31,6 +31,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string? _lastError;
     private string _spendText = "";
     private bool _spendFailed;
+    private SpendRingVm _cursorRing = SpendRings.CursorPlaceholder();
+    private List<SpendRingVm> _gatewayRings = new();
+    private List<SpendRingVm> _rings = new();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -147,6 +150,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ("blocked", "阻塞"),
     };
 
+    public List<SpendRingVm> Rings
+    {
+        get => _rings;
+        private set => Set(ref _rings, value);
+    }
+
     public MainViewModel()
     {
         Columns = DefaultColumns
@@ -159,6 +168,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 Accent = Accents.For(c.Key),
             })
             .ToList();
+        _rings = new List<SpendRingVm> { _cursorRing };
     }
 
     /// <summary>
@@ -218,6 +228,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
             {
                 SpendFailed = false;
                 SpendText = text;
+                _cursorRing = SpendRings.FromSpend(spend, failed: false, error: null);
+                PublishRings();
                 return;
             }
         }
@@ -225,6 +237,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         SpendFailed = true;
         var err = spend?.Error;
         SpendText = string.IsNullOrWhiteSpace(err) ? "花费拉取失败" : err!;
+        _cursorRing = SpendRings.FromSpend(spend, failed: true, error: SpendText);
+        PublishRings();
     }
 
     /// <summary>花费请求本身抛错。不调用 <see cref="ApplyFailure"/>。</summary>
@@ -232,6 +246,34 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         SpendFailed = true;
         SpendText = string.IsNullOrWhiteSpace(message) ? "花费拉取失败" : message;
+        _cursorRing = SpendRings.FromSpend(null, failed: true, error: SpendText);
+        PublishRings();
+    }
+
+    /// <summary>网关圆环。失败只影响这些圆环，不改看板同步态。</summary>
+    public void ApplyGateway(GatewayBalances? data)
+    {
+        if (data is { Ok: true })
+        {
+            var items = data.Items ?? new List<GatewayBalanceItem>();
+            _gatewayRings = items.Select((item, i) => SpendRings.FromGateway(item, i)).ToList();
+        }
+        else
+        {
+            var err = data?.Error;
+            _gatewayRings = new List<SpendRingVm>
+            {
+                SpendRings.GatewayError(string.IsNullOrWhiteSpace(err) ? "网关余额拉取失败" : err!),
+            };
+        }
+        PublishRings();
+    }
+
+    private void PublishRings()
+    {
+        var next = new List<SpendRingVm> { _cursorRing };
+        next.AddRange(_gatewayRings);
+        Rings = next;
     }
 
     private static string FormatSpend(double? bot, double? cursor, double? limit)

@@ -30,6 +30,7 @@ internal sealed class TrayIcon : IDisposable
         Action dockRight,
         Action refresh,
         Action configureRepos,
+        Action configureSecrets,
         Action exit,
         Action toggleAutoStart)
     {
@@ -58,6 +59,7 @@ internal sealed class TrayIcon : IDisposable
             new WinForms.ToolStripSeparator(),
             new WinForms.ToolStripMenuItem("立即刷新", null, (_, _) => refresh()),
             _configureRepos,
+            new WinForms.ToolStripMenuItem("密钥配置…", null, (_, _) => configureSecrets()),
             _autoStart,
             new WinForms.ToolStripSeparator(),
             new WinForms.ToolStripMenuItem("退出", null, (_, _) => exit()),

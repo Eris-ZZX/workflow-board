@@ -6,12 +6,16 @@
 //   GET  /api/repos         当前跟踪列表（读磁盘上的 repos.yaml）
 //   PUT  /api/repos         合并写回 repos.yaml，并热重载内存配置
 //   GET  /api/github/repos  当前 token 可见的 GitHub 仓库（分页 + q 搜索 + tracked 标记）
-//   GET  /api/cursor/spend  Cursor Spending 三项（Grok Bot / Cursor 含云端 / 支出限额）
-// 响应仅来自本服务；GitHub token 与 CURSOR_SESSION_TOKEN 只存在于服务端环境变量，不进入任何响应体。
+//   GET  /api/cursor/spend  Cursor Spending：三项 + 总花费/相对限额百分比
+//   GET  /api/gateway/balances  公司网关各 key 的剩余/上限/已用%
+//   POST /api/secrets/reload    本机通知重新读 DPAPI 密钥（body 被忽略，不接受明文密钥）
+// 响应仅来自本服务；GitHub token、Cursor 会话与网关 key 只存在于服务端，不进入任何响应体。
 // 前端消费方：desktop-win/（WPF 贴边原生壳）；本仓不再内置网页前端。
 const http = require('node:http');
 const { loadConfig, readToken, readCursorSessionToken, resolveConfigPath } = require('./config');
 const { getCursorSpend, clearSpendCache, scrubSecrets, CursorSpendError } = require('./cursorSpend');
+const { getSecrets, clearSecretCache, publicMeta, SecretStoreError } = require('./secrets');
+const { getGatewayBalances, clearGatewayCache } = require('./gatewayBalance');
 const { collectIssues } = require('./aggregate');
 const { buildBoard } = require('./board');
 const { listVisibleRepos } = require('./github');
@@ -184,8 +188,14 @@ async function handleApiBoard(req, res) {
   }
 }
 
-function handleApiHealth(req, res) {
+async function handleApiHealth(req, res) {
   const cfg = loadConfig(); // 轻量重读，反映磁盘最新配置
+  let meta = { cursorSessionSet: false, gatewayKeyCount: 0 };
+  try {
+    meta = publicMeta(await getSecrets());
+  } catch {
+    meta = { cursorSessionSet: false, gatewayKeyCount: 0 };
+  }
   sendJson(res, 200, {
     ok: true,
     repos: cfg.repos.map((r) => ({ id: r.id, repo: `${r.owner}/${r.repo}` })),
@@ -193,8 +203,9 @@ function handleApiHealth(req, res) {
     doneClosedDays: cfg.doneClosedDays,
     tokenSet: Boolean(readToken()),
     tokenSource: readToken() ? 'env' : 'none',
-    // 只报告「有没有配」，绝不回传 cookie 原值。
-    cursorSessionSet: Boolean(readCursorSessionToken()),
+    // 只报告「有没有配」，绝不回传 cookie / 网关 key 原值。
+    cursorSessionSet: meta.cursorSessionSet,
+    gatewayKeyCount: meta.gatewayKeyCount,
     cached: Boolean(boardCache),
     cacheAgeMs: boardCache ? Date.now() - cacheAt : null,
   });
@@ -204,12 +215,21 @@ function handleApiHealth(req, res) {
 const spendWarnings = new Set();
 
 // Spending 失败只影响这一路：不写 board 缓存，看板照常。
+async function secretValues() {
+  try {
+    const secrets = await getSecrets();
+    return [secrets.cursorSessionToken, ...(secrets.gatewayKeys || []).map((k) => k.key)];
+  } catch {
+    return [readCursorSessionToken()];
+  }
+}
+
 async function handleApiCursorSpend(req, res) {
-  const secret = readCursorSessionToken();
+  const secrets = await secretValues();
   try {
     const spend = await getCursorSpend();
     spendWarnings.clear();
-    sendJson(res, 200, scrubSecrets(spend, secret));
+    sendJson(res, 200, scrubSecrets(spend, secrets));
   } catch (err) {
     const status = err instanceof CursorSpendError && err.status ? err.status : 502;
     const code = err instanceof CursorSpendError && err.code ? err.code : 'upstream_error';
@@ -227,8 +247,59 @@ async function handleApiCursorSpend(req, res) {
       code,
       grokBotSpend: null,
       cursorSpend: null,
+      totalSpend: null,
       spendLimit: null,
-    }, secret));
+      percent: null,
+    }, secrets));
+  }
+}
+
+const gatewayWarnings = new Set();
+
+async function handleApiGatewayBalances(req, res) {
+  const secrets = await secretValues();
+  try {
+    const data = await getGatewayBalances();
+    gatewayWarnings.clear();
+    sendJson(res, 200, scrubSecrets(data, secrets));
+  } catch (err) {
+    const status = err instanceof SecretStoreError && err.status ? err.status : 503;
+    const code = err instanceof SecretStoreError && err.code ? err.code : 'secrets_unreadable';
+    if (!gatewayWarnings.has(code)) {
+      gatewayWarnings.add(code);
+      console.warn(`[workflow-board] gateway balances 失败: ${code} HTTP ${status}`);
+    }
+    sendJson(res, status, scrubSecrets({
+      ok: false,
+      error: err instanceof SecretStoreError ? err.message : '网关余额不可用',
+      code,
+      items: [],
+    }, secrets));
+  }
+}
+
+// 壳写完 DPAPI 文件后打这个空请求，让花费/网关缓存立刻失效。
+// body 即使带了密钥也丢弃，不记日志、不写入。
+async function handleApiSecretsReload(req, res) {
+  if (!isLoopback(req)) {
+    sendJson(res, 403, { ok: false, error: '仅允许本机重新加载密钥' });
+    return;
+  }
+  try {
+    await readJsonBody(req);
+  } catch {
+    // 空 body 或坏 JSON 都不当成失败：密钥不从这里进。
+  }
+  clearSecretCache();
+  clearSpendCache();
+  clearGatewayCache();
+  try {
+    const meta = publicMeta(await getSecrets({ force: true }));
+    sendJson(res, 200, { ok: true, reloaded: true, ...meta });
+  } catch (err) {
+    const code = err instanceof SecretStoreError && err.code ? err.code : 'secrets_unreadable';
+    console.warn(`[workflow-board] secrets reload 失败: ${code}`);
+    sendJson(res, 503, { ok: false, error: '本机密钥无法读取', code });
   }
 }
 
@@ -395,7 +466,7 @@ function handleRoot(req, res) {
     'workflow-board API service',
     `port: ${Number(process.env.PORT) || 3000}`,
     `repos: ${cfg.repos.map((r) => r.repo).join(', ')}`,
-    'endpoints: GET /api/board, GET /api/health, GET|PUT /api/repos, GET /api/github/repos, GET /api/cursor/spend',
+    'endpoints: GET /api/board, GET /api/health, GET|PUT /api/repos, GET /api/github/repos, GET /api/cursor/spend, GET /api/gateway/balances, POST /api/secrets/reload',
     'client: desktop-win/ (WPF edge-dock shell)',
   ];
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -408,6 +479,8 @@ const ROUTES = {
   '/api/repos': { GET: handleApiReposGet, PUT: handleApiReposPut },
   '/api/github/repos': { GET: handleApiGithubRepos },
   '/api/cursor/spend': { GET: handleApiCursorSpend },
+  '/api/gateway/balances': { GET: handleApiGatewayBalances },
+  '/api/secrets/reload': { POST: handleApiSecretsReload },
   '/': { GET: handleRoot },
 };
 
@@ -443,13 +516,24 @@ const server = http.createServer(handleRequest);
 
 function startServer(port = Number(process.env.PORT) || 3000) {
   return new Promise((resolve) => {
-    server.listen(port, () => {
+    server.listen(port, async () => {
       const actual = server.address().port;
       console.log(`[workflow-board] http://localhost:${actual}`);
       console.log(`[workflow-board] repos: ${config.repos.map((r) => r.repo).join(', ')}`);
       console.log(`[workflow-board] done 列 closed 窗口: ${config.doneClosedDays} 天`);
       console.log(`[workflow-board] token: ${readToken() ? '从环境变量读取（不出浏览器/壳）' : '未设置（匿名只读，配额有限）'}`);
-      console.log(`[workflow-board] cursor session: ${readCursorSessionToken() ? '已配置（不出响应/壳）' : '未设置（花费行显示未配置）'}`);
+      let sessionLabel = '未设置（花费圆环显示未配置）';
+      let gatewayLabel = '0';
+      try {
+        const meta = publicMeta(await getSecrets());
+        sessionLabel = meta.cursorSessionSet ? '已配置（不出响应/壳）' : '未设置（花费圆环显示未配置）';
+        gatewayLabel = String(meta.gatewayKeyCount);
+      } catch {
+        sessionLabel = '读取失败（看板仍可用）';
+        gatewayLabel = '读取失败';
+      }
+      console.log(`[workflow-board] cursor session: ${sessionLabel}`);
+      console.log(`[workflow-board] gateway keys: ${gatewayLabel}`);
       resolve(actual);
     });
   });
@@ -467,6 +551,8 @@ module.exports = {
   isLoopback,
   getConfig: () => config,
   clearSpendCache,
+  clearGatewayCache,
+  clearSecretCache,
   handleRequest,
 };
 
