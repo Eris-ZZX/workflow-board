@@ -65,6 +65,9 @@ dotnet run --project desktop-win
 | `GET /` | 服务概览（纯文本自检） |
 | `GET /api/board` | 聚合 JSON：`{ ok, fetchedAt, total, columns: [{key,title,label,rows}] }` |
 | `GET /api/health` | 健康检查：配置概览 + token 是否已设置（不含 token 本体），含 `doneClosedDays` |
+| `GET /api/repos` | 当前跟踪列表（与磁盘上 `repos.yaml` 一致），含 `configPath` / `doneClosedDays` |
+| `PUT /api/repos` | 合并写回 `repos.yaml` 并**热重载**；body `{ repos: [{ owner, repo, name?, id?, path? }] }` |
+| `GET /api/github/repos` | 当前 token 可见的 GitHub 仓库（`?q=` 搜索、`?page=`/`?perPage=` 分页），每项带 `tracked` |
 
 `/api/board` 每行结构：`{ id, repo, repoName, number, title, url, state, labels, wf, assignees[], updatedAt, createdAt, closedAt, task, conclusion, dataNote, linkedPRs[] }`。
 
@@ -106,7 +109,25 @@ dotnet run --project desktop-win
 
 `.env` / `.env.*` 已在 `.gitignore` 忽略（仅保留 `.env.example`）。**严禁提交真实 token**。
 
-> ⚠️ **改完必须重启 Node 服务**：`/api/board` 的仓库清单在服务启动时读取一次（`server/index.js` 的模块级 `config`），**没有热重载**。只重启壳不够，得停掉旧 `node` 进程再 `npm start`；`/api/health` 会轻量重读配置，可用它核对仓库与 `doneClosedDays` 是否已生效。
+### 托盘「配置跟踪仓」（写 repos.yaml + 热重载）
+
+不必手改 yaml，也不用重启 Node：
+
+1. 右键托盘图标 → **配置跟踪仓…**（或点顶栏刷新后从托盘进入）。
+2. 弹窗里搜索 `owner/repo`（或描述），多选勾选；**已跟踪的仓默认已勾选**，取消勾选即移除。
+3. 点「保存」→ 壳调用 `PUT /api/repos`。
+
+服务端行为：
+
+- 用 `GITHUB_TOKEN`（或 `GH_TOKEN`）拉 token 可见的仓，标出 `tracked`；**响应里不含 token**。
+- **合并写回** `repos.yaml`：只重写 `repos:` 段的条目，顶层 `columns` / `doneClosedDays` / 文件头注释、以及既有仓的原文（`path`、注释）都保留；新仓套默认 `wf:backlog/doing/review/done/blocked`，`path` 留空。
+- 去重键 `owner/repo`（大小写不敏感）；非法 body 返回 4xx 且不动文件；写后若解析不回原样会**回滚**。
+- 写完立即**热重载**内存配置并清空聚合缓存——`/api/health` 与下一次 `/api/board` 就是新仓清单，进程不用重启。
+- `PUT` 默认只允许本机调用（改的是磁盘文件）；确需远程写时设 `ALLOW_REMOTE_WRITE=true`。
+
+> 仍可手改 `repos.yaml`：`/api/repos` 与 `/api/health` 都以磁盘为准；只是手工改完要等下一次聚合（缓存 30 秒）或点「立即刷新」。
+>
+> 本机 `path` 绑定不在这次范围（可留空）；看板只读 GitHub Issues，不改任何 issue。
 
 ## Issue 正文约定（在 QE / PQE 仓内维护）
 
@@ -133,7 +154,7 @@ dotnet run --project desktop-win
 ## 桌面壳行为（desktop-win）
 
 - **托盘常驻，不占任务栏**：`ShowInTaskbar=false`，任务栏无本应用按钮；关窗只隐藏到托盘（进程与轮询继续），只有托盘「退出」才真正结束。
-- 托盘菜单：显示/隐藏看板、贴左边、贴右边、立即刷新、开机自启（开关）、退出；左键点托盘图标 = 显示/隐藏。
+- 托盘菜单：显示/隐藏看板、贴左边、贴右边、立即刷新、**配置跟踪仓…**、开机自启（开关）、退出；左键点托盘图标 = 显示/隐藏。
 - **自由拖 + 近边才贴**：收起条与展开详情都能拖（按住空白处拖动）。松手时只有距工作区左/右边缘 **≤12 px** 才吸附贴边，否则保持浮动；离开边缘后不再被钉死。阈值在 `MainWindow.xaml.cs` 的 `SnapThreshold` 可调。
 - 显式钉边仍可用：顶栏两个小图标、右键菜单、托盘菜单「贴左边 / 贴右边」。贴边侧直角、内侧圆角；浮动时四角都圆。
 - 收起态：**约 40×140 px**，5 行对应全部 `wf:*` 列；每行 = 左侧颜色条 + 粗体计数 + 两字标签（待办 / 进行 / 评审 / 完成 / 阻塞）。
@@ -163,8 +184,8 @@ dotnet run --project desktop-win
 | 路径 | 说明 |
 |------|------|
 | `repos.yaml` | 多仓配置：QE / PQE / 看板本仓 + `columns` 列定义 + wf label 约定 + `doneClosedDays` |
-| `server/` | 服务端：`index.js`(HTTP+缓存) / `aggregate.js`(逐仓采集+closed 补充) / `github.js`(GitHub API) / `config.js`(配置+token+窗口天数) / `board.js`(归一化+分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
-| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/拖拽/吸附/轨道/卡片) / `TrayIcon.cs`(托盘图标与菜单) / `AutoStart.cs`(开机自启) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与同步态) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `LinkedPrsConverter.cs`(linkedPRs 容错) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
+| `server/` | 服务端：`index.js`(HTTP+路由+缓存+热重载) / `aggregate.js`(逐仓采集+closed 补充) / `github.js`(GitHub API，含可见仓列表) / `config.js`(配置+token+窗口天数) / `repos.js`(repos.yaml 合并写回) / `board.js`(归一化+分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
+| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/拖拽/吸附/轨道/卡片) / `RepoPickerWindow.xaml(.cs)`(配置跟踪仓弹窗) / `RepoPickerViewModel.cs`(勾选状态机) / `TrayIcon.cs`(托盘图标与菜单) / `AutoStart.cs`(开机自启) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与同步态) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `LinkedPrsConverter.cs`(linkedPRs 容错) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
 | `test/` | 单元测试 + 端到端聚合回归（`npm test`，node:test；`aggregate.test.js` 用本地 stub GitHub） |
 
 ## 开发约定
@@ -182,6 +203,8 @@ dotnet run --project desktop-win
 | `PORT` | 否 | 服务端口，默认 3000 |
 | `REPOS_YAML` | 否 | repos.yaml 的替代路径（测试用） |
 | `GITHUB_API` | 否 | GitHub API 基址，默认 https://api.github.com（测试指向本地 stub） |
+| `GITHUB_DEFAULT_OWNER` | 否 | 「配置跟踪仓」默认优先展示的 owner，默认 `Eris-ZZX`；无 token 时也用它拉公开仓 |
+| `ALLOW_REMOTE_WRITE` | 否 | `true` 时允许非本机调用 `PUT /api/repos`（默认只允许 127.0.0.1/::1） |
 | `ENRICH_LINKED_PRS` | 否 | `true` 时额外用 timeline 补充关联 PR（默认关闭，省配额） |
 | `DONE_CLOSED_DAYS` | 否 | 「已完成」列额外保留 closed issue 的天数，默认 14；优先于 `repos.yaml` 的 `doneClosedDays` |
 | `WORKFLOW_BOARD_URL` | 否 | 壳端 board 服务地址，默认 http://localhost:3000（壳自定义 PORT 时设置） |
@@ -192,5 +215,6 @@ dotnet run --project desktop-win
 
 - [ ] 支持更多 `repos.yaml` 配置项（如 per-repo label 别名、显示字段裁剪）
 - [ ] 服务端可选启用 timeline cross-reference 关联 PR（减少 API 调用）+ 对应的 `linkedPRs` 合并
+- [ ] 「配置跟踪仓」弹窗增加本机 `path` 绑定（本 Issue 明确非目标，可留空）
 - [ ] WinUI 3 迁移：本机具备 Windows App SDK / Windows Kits 后，将 `desktop-win` 迁至 WinUI 3（贴边窗口更适合 WinUI 的自定义非客户区），复用现有数据模型与 `/api/board` 消费逻辑
 - [ ] 壳端增强：贴边动画 / 拖拽吸附 / 系统托盘图标 / 全局快捷键
