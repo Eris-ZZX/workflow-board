@@ -2,7 +2,6 @@
 // 用 GITHUB_API 指向本 stub，即可离线验证 server 聚合管线。
 // 支持：GET /repos/{o}/{r}/issues?state=&labels= （与 server/github.js 实际调用的接口一致）
 //       GET /repos/{o}/{r}/issues/{n}/timeline
-//       GET /user/repos、GET /users/{owner}/repos （「配置跟踪仓」的可见仓列表）
 // 其它路径一律 404（防止误打真实 GitHub）。
 'use strict';
 const http = require('node:http');
@@ -84,62 +83,6 @@ const issues = [
 // 用于验证「closed 侧失败只降级、open 数据照常上板」。
 const fail = { closed: false };
 
-// 「配置跟踪仓」用的可见仓列表（模拟 GET /user/repos 的分页响应）。
-const visibleRepos = [
-  {
-    full_name: 'Eris-ZZX/scq-ai-workbench',
-    name: 'scq-ai-workbench',
-    owner: { login: 'Eris-ZZX' },
-    description: 'QE 工作台',
-    private: true,
-    fork: false,
-    archived: false,
-    html_url: 'https://github.com/Eris-ZZX/scq-ai-workbench',
-    default_branch: 'main',
-    pushed_at: daysAgo(1),
-    updated_at: daysAgo(1),
-  },
-  {
-    full_name: 'Eris-ZZX/PQE-platform',
-    name: 'PQE-platform',
-    owner: { login: 'Eris-ZZX' },
-    description: 'PQE / 问题平台',
-    private: true,
-    fork: false,
-    archived: false,
-    html_url: 'https://github.com/Eris-ZZX/PQE-platform',
-    default_branch: 'main',
-    pushed_at: daysAgo(2),
-    updated_at: daysAgo(2),
-  },
-  {
-    full_name: 'Eris-ZZX/workflow-board',
-    name: 'workflow-board',
-    owner: { login: 'Eris-ZZX' },
-    description: '通用工作流看板',
-    private: false,
-    fork: false,
-    archived: false,
-    html_url: 'https://github.com/Eris-ZZX/workflow-board',
-    default_branch: 'main',
-    pushed_at: daysAgo(3),
-    updated_at: daysAgo(3),
-  },
-  {
-    full_name: 'other-org/some-lib',
-    name: 'some-lib',
-    owner: { login: 'other-org' },
-    description: 'unrelated library',
-    private: false,
-    fork: true,
-    archived: false,
-    html_url: 'https://github.com/other-org/some-lib',
-    default_branch: 'master',
-    pushed_at: daysAgo(30),
-    updated_at: daysAgo(30),
-  },
-];
-
 function labelNames(it) {
   return (it.labels || []).map((l) => l.name || l);
 }
@@ -173,21 +116,6 @@ const server = http.createServer((req, res) => {
       return undefined;
     }
     return send(filterIssues(u, list[2]));
-  }
-
-  // 可见仓列表：/user/repos（有 token）与 /users/{owner}/repos（无 token 兜底）。
-  if (req.method === 'GET' && (u.pathname === '/user/repos' || /^\/users\/[^/]+\/repos$/.test(u.pathname))) {
-    const perPage = Number(u.searchParams.get('per_page') || 100) || 100;
-    const page = Number(u.searchParams.get('page') || 1) || 1;
-    const start = (page - 1) * perPage;
-    const slice = visibleRepos.slice(start, start + perPage);
-    // 有下一页时带 Link 头，验证 githubGet 的分页逻辑。
-    if (start + slice.length < visibleRepos.length) {
-      const next = new URL(u.toString());
-      next.searchParams.set('page', String(page + 1));
-      res.setHeader('Link', `<${next.toString()}>; rel="next"`);
-    }
-    return send(slice);
   }
 
   const tm = req.method === 'GET' && u.pathname.match(/^\/repos\/[^/]+\/[^/]+\/issues\/(\d+)\/timeline$/);
@@ -234,4 +162,4 @@ function close() {
 
 if (require.main === module) listen();
 
-module.exports = { server, listen, close, board, issues, fail, visibleRepos };
+module.exports = { server, listen, close, board, issues, fail };

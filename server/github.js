@@ -10,17 +10,12 @@ function githubApiBase() {
   return process.env.GITHUB_API || 'https://api.github.com';
 }
 
-// token 与 config.js 同源（GITHUB_TOKEN 优先，其次 GH_TOKEN），仅服务端使用。
-function readToken() {
-  const { readToken: read } = require('./config');
-  return read();
-}
-
 function userAgent() {
   return `workflow-board/1.0 (${process.platform}; node ${process.version})`;
 }
 
 function tokenAuth() {
+  const { readToken } = require('./config');
   const token = readToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
@@ -121,59 +116,4 @@ async function fetchIssue(owner, repo, issueNumber, opts = {}) {
   return Array.isArray(data) ? data[0] : data;
 }
 
-// 把 GitHub 仓库对象裁剪成前端需要的字段（不含任何鉴权信息）。
-function toRepoSummary(r) {
-  if (!r || !r.full_name) return null;
-  const [owner, ...rest] = String(r.full_name).split('/');
-  const name = r.name || rest.join('/');
-  if (!owner || !name) return null;
-  return {
-    owner,
-    repo: name,
-    fullName: `${owner}/${name}`,
-    description: r.description ? String(r.description) : '',
-    private: Boolean(r.private),
-    fork: Boolean(r.fork),
-    archived: Boolean(r.archived),
-    htmlUrl: r.html_url || `https://github.com/${owner}/${name}`,
-    defaultBranch: r.default_branch || null,
-    pushedAt: r.pushed_at || null,
-    updatedAt: r.updated_at || null,
-  };
-}
-
-// 列出当前 token 可见的仓库（无 token 时退回指定 owner 的公开仓）。
-// 该接口只读、不做写操作；token 仅用于请求头，不进入返回值。
-// opts: { owner?, maxPages?, timeoutMs? }
-async function listVisibleRepos(opts = {}) {
-  const token = readToken();
-  const owner = opts.owner ? String(opts.owner).trim() : '';
-  let url;
-  if (token) {
-    // affiliation 覆盖「自己的 / 协作的 / 组织成员可见的」三类，避免漏掉常用仓。
-    url = `${githubApiBase()}/user/repos?affiliation=owner,collaborator,organization_member`
-      + '&sort=pushed&direction=desc';
-  } else if (owner) {
-    url = `${githubApiBase()}/users/${encodeURIComponent(owner)}/repos?type=owner&sort=pushed&direction=desc`;
-  } else {
-    const err = new Error('未设置 token 且无可用的默认 owner，无法列出仓库');
-    err.status = 400;
-    throw err;
-  }
-
-  const raw = await githubGet(url, {
-    maxPages: opts.maxPages || 3,
-    pageSize: 100,
-    timeoutMs: opts.timeoutMs,
-  });
-  return raw.map(toRepoSummary).filter(Boolean);
-}
-
-module.exports = {
-  githubGet,
-  fetchIssuesByLabels,
-  fetchLinkedPRs,
-  fetchIssue,
-  listVisibleRepos,
-  toRepoSummary,
-};
+module.exports = { githubGet, fetchIssuesByLabels, fetchLinkedPRs, fetchIssue };
