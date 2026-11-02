@@ -68,7 +68,7 @@
             <!-- ——— 展开态：左 5 行轨道 + 右卡片列 ——— -->
             <Grid x:Name="ExpandedRoot" Visibility="Collapsed">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="26" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
@@ -76,34 +76,56 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <!-- 极简顶栏：贴边图标 + 同步状态 -->
-                <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="5,3,7,0" LastChildFill="False">
-                    <Button x:Name="DockLeftButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
-                            Click="DockLeft_Click" ToolTip="贴左边">
-                        <Grid Width="12" Height="9">
-                            <Border BorderThickness="1" CornerRadius="2" Opacity="0.6"
-                                    BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            <Border Width="2.5" Margin="1" CornerRadius="1" HorizontalAlignment="Left"
-                                    Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                        </Grid>
-                    </Button>
-                    <Button x:Name="DockRightButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
-                            Margin="1,0,0,0" Click="DockRight_Click" ToolTip="贴右边">
-                        <Grid Width="12" Height="9">
-                            <Border BorderThickness="1" CornerRadius="2" Opacity="0.6"
-                                    BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            <Border Width="2.5" Margin="1" CornerRadius="1" HorizontalAlignment="Right"
-                                    Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                        </Grid>
-                    </Button>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding SyncText}" FontSize="8"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding Status}" MaxWidth="90">
+                <!-- 展开顶栏：贴边图标 + 看板同步；第二行是花费三项（失败不冒充已同步） -->
+                <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="5,2,7,1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="14" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" LastChildFill="False">
+                        <Button x:Name="DockLeftButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
+                                Click="DockLeft_Click" ToolTip="贴左边">
+                            <Grid Width="12" Height="9">
+                                <Border BorderThickness="1" CornerRadius="2" Opacity="0.6"
+                                        BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                <Border Width="2.5" Margin="1" CornerRadius="1" HorizontalAlignment="Left"
+                                        Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Grid>
+                        </Button>
+                        <Button x:Name="DockRightButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
+                                Margin="1,0,0,0" Click="DockRight_Click" ToolTip="贴右边">
+                            <Grid Width="12" Height="9">
+                                <Border BorderThickness="1" CornerRadius="2" Opacity="0.6"
+                                        BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                <Border Width="2.5" Margin="1" CornerRadius="1" HorizontalAlignment="Right"
+                                        Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Grid>
+                        </Button>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding SyncText}" FontSize="8"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip="{Binding Status}" MaxWidth="90">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SyncFailed}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                    <TextBlock Grid.Row="1" Text="{Binding SpendText}" FontSize="8"
+                               Margin="2,0,0,0" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding SpendToolTip}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SyncFailed}" Value="True">
+                                    <DataTrigger Binding="{Binding SpendFailed}" Value="True">
                                         <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
                                         <Setter Property="FontWeight" Value="SemiBold" />
                                     </DataTrigger>
@@ -111,7 +133,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                </DockPanel>
+                </Grid>
 
                 <!-- 左轨道：同一组 5 行，选中行高亮 -->
                 <ItemsControl Grid.Row="1" Grid.Column="0" Margin="0,1,0,5" ItemsSource="{Binding Columns}">

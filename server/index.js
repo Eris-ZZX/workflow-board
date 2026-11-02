@@ -6,10 +6,12 @@
 //   GET  /api/repos         当前跟踪列表（读磁盘上的 repos.yaml）
 //   PUT  /api/repos         合并写回 repos.yaml，并热重载内存配置
 //   GET  /api/github/repos  当前 token 可见的 GitHub 仓库（分页 + q 搜索 + tracked 标记）
-// 响应仅来自本服务；GitHub token 只存在于服务端环境变量，不进入任何响应体。
+//   GET  /api/cursor/spend  Cursor Spending 三项（Grok Bot / Cursor 含云端 / 支出限额）
+// 响应仅来自本服务；GitHub token 与 CURSOR_SESSION_TOKEN 只存在于服务端环境变量，不进入任何响应体。
 // 前端消费方：desktop-win/（WPF 贴边原生壳）；本仓不再内置网页前端。
 const http = require('node:http');
-const { loadConfig, readToken, resolveConfigPath } = require('./config');
+const { loadConfig, readToken, readCursorSessionToken, resolveConfigPath } = require('./config');
+const { getCursorSpend, clearSpendCache, scrubSecrets, CursorSpendError } = require('./cursorSpend');
 const { collectIssues } = require('./aggregate');
 const { buildBoard } = require('./board');
 const { listVisibleRepos } = require('./github');
@@ -191,9 +193,43 @@ function handleApiHealth(req, res) {
     doneClosedDays: cfg.doneClosedDays,
     tokenSet: Boolean(readToken()),
     tokenSource: readToken() ? 'env' : 'none',
+    // 只报告「有没有配」，绝不回传 cookie 原值。
+    cursorSessionSet: Boolean(readCursorSessionToken()),
     cached: Boolean(boardCache),
     cacheAgeMs: boardCache ? Date.now() - cacheAt : null,
   });
+}
+
+// 同一类失败只打一行日志。壳 5 秒轮询，不能把 token 或整段上游正文刷进日志。
+const spendWarnings = new Set();
+
+// Spending 失败只影响这一路：不写 board 缓存，看板照常。
+async function handleApiCursorSpend(req, res) {
+  const secret = readCursorSessionToken();
+  try {
+    const spend = await getCursorSpend();
+    spendWarnings.clear();
+    sendJson(res, 200, scrubSecrets(spend, secret));
+  } catch (err) {
+    const status = err instanceof CursorSpendError && err.status ? err.status : 502;
+    const code = err instanceof CursorSpendError && err.code ? err.code : 'upstream_error';
+    const message = err instanceof CursorSpendError
+      ? err.message
+      : 'Cursor Spending 数据不可用';
+    const warnKey = `${code}:${status}`;
+    if (!spendWarnings.has(warnKey)) {
+      spendWarnings.add(warnKey);
+      console.warn(`[workflow-board] cursor spend 失败: ${code} HTTP ${status}`);
+    }
+    sendJson(res, status, scrubSecrets({
+      ok: false,
+      error: message,
+      code,
+      grokBotSpend: null,
+      cursorSpend: null,
+      spendLimit: null,
+    }, secret));
+  }
 }
 
 function handleApiReposGet(req, res) {
@@ -359,7 +395,7 @@ function handleRoot(req, res) {
     'workflow-board API service',
     `port: ${Number(process.env.PORT) || 3000}`,
     `repos: ${cfg.repos.map((r) => r.repo).join(', ')}`,
-    'endpoints: GET /api/board, GET /api/health, GET|PUT /api/repos, GET /api/github/repos',
+    'endpoints: GET /api/board, GET /api/health, GET|PUT /api/repos, GET /api/github/repos, GET /api/cursor/spend',
     'client: desktop-win/ (WPF edge-dock shell)',
   ];
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -371,10 +407,11 @@ const ROUTES = {
   '/api/health': { GET: handleApiHealth },
   '/api/repos': { GET: handleApiReposGet, PUT: handleApiReposPut },
   '/api/github/repos': { GET: handleApiGithubRepos },
+  '/api/cursor/spend': { GET: handleApiCursorSpend },
   '/': { GET: handleRoot },
 };
 
-const server = http.createServer((req, res) => {
+function handleRequest(req, res) {
   const u = new URL(req.url, 'http://localhost');
   const route = ROUTES[u.pathname];
 
@@ -400,7 +437,9 @@ const server = http.createServer((req, res) => {
       if (res.headersSent) return;
       sendJson(res, 500, { ok: false, error: err.message || '内部错误' });
     });
-});
+}
+
+const server = http.createServer(handleRequest);
 
 function startServer(port = Number(process.env.PORT) || 3000) {
   return new Promise((resolve) => {
@@ -410,6 +449,7 @@ function startServer(port = Number(process.env.PORT) || 3000) {
       console.log(`[workflow-board] repos: ${config.repos.map((r) => r.repo).join(', ')}`);
       console.log(`[workflow-board] done 列 closed 窗口: ${config.doneClosedDays} 天`);
       console.log(`[workflow-board] token: ${readToken() ? '从环境变量读取（不出浏览器/壳）' : '未设置（匿名只读，配额有限）'}`);
+      console.log(`[workflow-board] cursor session: ${readCursorSessionToken() ? '已配置（不出响应/壳）' : '未设置（花费行显示未配置）'}`);
       resolve(actual);
     });
   });
@@ -426,5 +466,7 @@ module.exports = {
   reloadConfig,
   isLoopback,
   getConfig: () => config,
+  clearSpendCache,
+  handleRequest,
 };
 

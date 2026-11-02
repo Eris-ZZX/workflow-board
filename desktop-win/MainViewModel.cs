@@ -29,6 +29,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private DateTime? _lastSyncedAt;
     private SyncState _syncState = SyncState.Pending;
     private string? _lastError;
+    private string _spendText = "";
+    private bool _spendFailed;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -57,6 +59,36 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     /// <summary>失败态用于顶栏标红，成功/未同步时不做强调。</summary>
     public bool SyncFailed => _syncState == SyncState.Failed;
+
+    /// <summary>展开顶栏第二行：花费短文案，或失败原因。与看板同步态无关。</summary>
+    public string SpendText
+    {
+        get => _spendText;
+        private set
+        {
+            if (_spendText == value) return;
+            _spendText = value;
+            Raise(nameof(SpendText));
+            Raise(nameof(SpendToolTip));
+        }
+    }
+
+    /// <summary>花费失败单独标红，不改 <see cref="SyncState"/>。</summary>
+    public bool SpendFailed
+    {
+        get => _spendFailed;
+        private set
+        {
+            if (_spendFailed == value) return;
+            _spendFailed = value;
+            Raise(nameof(SpendFailed));
+            Raise(nameof(SpendToolTip));
+        }
+    }
+
+    public string SpendToolTip => SpendFailed
+        ? SpendText
+        : (SpendText.Length == 0 ? "" : "Grok Bot · Cursor（含云端智能体）· 支出限额");
 
     /// <summary>最近一次失败原因（成功后会清空）。</summary>
     public string? LastError
@@ -169,6 +201,54 @@ public sealed class MainViewModel : INotifyPropertyChanged
         LastError = message;
         SyncState = SyncState.Failed;
         Status = string.IsNullOrWhiteSpace(message) ? "拉取失败" : "拉取失败: " + message;
+    }
+
+    /// <summary>
+    /// 花费成功：只更新第二行短文案，不动看板的「已同步」。
+    /// 没有可展示的数字时按失败处理，避免空行看起来像已经同步。
+    /// </summary>
+    public void ApplySpend(CursorSpendInfo? spend)
+    {
+        if (spend is { Ok: true })
+        {
+            var text = !string.IsNullOrWhiteSpace(spend.Text)
+                ? spend.Text!
+                : FormatSpend(spend.GrokBotSpend, spend.CursorSpend, spend.SpendLimit);
+            if (text.Length > 0)
+            {
+                SpendFailed = false;
+                SpendText = text;
+                return;
+            }
+        }
+
+        SpendFailed = true;
+        var err = spend?.Error;
+        SpendText = string.IsNullOrWhiteSpace(err) ? "花费拉取失败" : err!;
+    }
+
+    /// <summary>花费请求本身抛错。不调用 <see cref="ApplyFailure"/>。</summary>
+    public void ApplySpendFailure(string message)
+    {
+        SpendFailed = true;
+        SpendText = string.IsNullOrWhiteSpace(message) ? "花费拉取失败" : message;
+    }
+
+    private static string FormatSpend(double? bot, double? cursor, double? limit)
+    {
+        if (bot is null || cursor is null) return "";
+        return $"Bot {FormatUsd(bot)} · Cursor {FormatUsd(cursor)} · 限 {FormatUsd(limit)}";
+    }
+
+    private static string FormatUsd(double? value)
+    {
+        if (value is null || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return "—";
+        var cents = (long)Math.Round(value.Value * 100, MidpointRounding.AwayFromZero);
+        var sign = cents < 0 ? "-" : "";
+        var abs = Math.Abs(cents);
+        var whole = abs / 100;
+        var frac = abs % 100;
+        return frac == 0 ? $"{sign}${whole}" : $"{sign}${whole}.{frac:00}";
     }
 
     /// <summary>还没拉过（启动探测阶段）时的状态文案。</summary>

@@ -22,7 +22,8 @@ public partial class MainWindow : Window
     private const double CollapsedWidth = 40;
     private const double CollapsedHeight = 140;
     private const double ExpandedWidth = 250;
-    private const double ExpandedHeight = 240;
+    // 展开顶栏多一行花费，高度比原来的 240 略增，卡片区保持原大小。
+    private const double ExpandedHeight = 252;
 
     /// <summary>距工作区左右边缘多少 DIP 内松手即吸附（可微调）。</summary>
     private const double SnapThreshold = 12;
@@ -179,6 +180,14 @@ public partial class MainWindow : Window
 
     private async Task LoadBoardAsync()
     {
+        // 花费与看板并行：花费失败不得改写看板同步态，也不得拖垮列数据。
+        var boardTask = LoadBoardCoreAsync();
+        var spendTask = LoadSpendCoreAsync();
+        await Task.WhenAll(boardTask, spendTask);
+    }
+
+    private async Task LoadBoardCoreAsync()
+    {
         try
         {
             var board = await _client.GetBoardAsync(_cts.Token);
@@ -198,6 +207,24 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             _vm.ApplyFailure(ex.Message);
+        }
+    }
+
+    private async Task LoadSpendCoreAsync()
+    {
+        try
+        {
+            var spend = await _client.GetSpendAsync(_cts.Token);
+            _vm.ApplySpend(spend);
+        }
+        catch (OperationCanceledException)
+        {
+            // 窗口关闭中，忽略。
+        }
+        catch (Exception)
+        {
+            // 花费这一路单独降级，不调用 ApplyFailure，避免把看板标成拉取失败或反过来冒充已同步。
+            _vm.ApplySpendFailure("花费拉取失败");
         }
     }
 

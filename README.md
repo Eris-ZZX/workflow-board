@@ -15,7 +15,7 @@
 本仓由两部分组成：
 
 1. **Node 服务**（`server/`）：零依赖原生 HTTP 服务，聚合各仓 GitHub Issue，输出 `/api/board` 与 `/api/health`。GitHub token 只存在于服务端环境变量，**绝不进入任何响应体**。
-2. **桌面壳**（`desktop-win/`）：Windows 原生贴边看板。启动时探测本机 board 服务，未起则自动拉起；从 `/api/board` 拉数据，收起态窄条（约 40×140）显示各状态计数，点某状态展开（约 250×240）看该状态卡片，打开 GitHub 用系统浏览器。壳退出**不杀** server（默认保留）。
+2. **桌面壳**（`desktop-win/`）：Windows 原生贴边看板。启动时探测本机 board 服务，未起则自动拉起；从 `/api/board` 拉数据，收起态窄条（约 40×140）显示各状态计数，点某状态展开（约 250×252）看该状态卡片，展开顶栏第二行显示 Cursor 花费三项。打开 GitHub 用系统浏览器。壳退出**不杀** server（默认保留）。
 
 > 技术选型说明：壳优先选 **WinUI 3**，但本机无 Windows App SDK / Windows Kits，无法脚手架编译；故当前实现为 **WPF**（`net10.0-windows`，模板可直接构建）。贴边/布局逻辑与数据模型均与 UI 框架解耦，后续可在 WinUI 3 环境迁移。
 
@@ -68,8 +68,11 @@ dotnet run --project desktop-win
 | `GET /api/repos` | 当前跟踪列表（与磁盘上 `repos.yaml` 一致），含 `configPath` / `doneClosedDays` |
 | `PUT /api/repos` | 合并写回 `repos.yaml` 并**热重载**；body `{ repos: [{ owner, repo, name?, id?, path? }] }` |
 | `GET /api/github/repos` | 当前 token 可见的 GitHub 仓库（`?q=` 搜索、`?page=`/`?perPage=` 分页），每项带 `tracked` |
+| `GET /api/cursor/spend` | Cursor Spending 三项：`grokBotSpend`、`cursorSpend`（含云端智能体）、`spendLimit`，以及短文案 `text`。缓存约 10 分钟。缺 token → 503；会话失效 → 401。失败不影响 `/api/board` |
 
 `/api/board` 每行结构：`{ id, repo, repoName, number, title, url, state, labels, wf, assignees[], updatedAt, createdAt, closedAt, task, conclusion, dataNote, linkedPRs[] }`。
+
+`/api/cursor/spend` 成功时：`{ ok, grokBotSpend, cursorSpend, spendLimit, text, asOf, period, cached }`。金额单位是美元；`text` 形如 `Bot $34 · Cursor $73 · 限 $601`（`spendLimit` 为空时写成 `限 —`）。`cursorSpend` 含云端智能体。数字来自 Dashboard Spending（`get-current-period-usage` + 日花费按产品汇总，必要时回退到 usage events），与 [Spending](https://cursor.com/dashboard?tab=usage) 日浮层同一口径，允许最多约 10 分钟缓存延迟。响应里**没有** `CURSOR_SESSION_TOKEN`。未配置返回 503 `{ ok:false, error, code:"missing_token" }`；上游 401 / 跳登录返回 401 `{ code:"session_expired" }`。
 
 `state` 如实为 `open` 或 `closed`（不再一律 `open`）；`closedAt` 仅 closed 行有值。
 
@@ -158,11 +161,12 @@ dotnet run --project desktop-win
 - **自由拖 + 近边才贴**：收起条与展开详情都能拖（按住空白处拖动）。松手时只有距工作区左/右边缘 **≤12 px** 才吸附贴边，否则保持浮动；离开边缘后不再被钉死。阈值在 `MainWindow.xaml.cs` 的 `SnapThreshold` 可调。
 - 显式钉边仍可用：顶栏两个小图标、右键菜单、托盘菜单「贴左边 / 贴右边」。贴边侧直角、内侧圆角；浮动时四角都圆。
 - 收起态：**约 40×140 px**，5 行对应全部 `wf:*` 列；每行 = 左侧颜色条 + 粗体计数 + 两字标签（待办 / 进行 / 评审 / 完成 / 阻塞）。
-- 展开态：**约 250×240 px**，左侧保留同一组 5 行竖排轨道（当前行高亮），右侧显示该状态的卡片（1–2 张可见，其余滚动）。
+- 展开态：**约 250×252 px**，左侧保留同一组 5 行竖排轨道（当前行高亮），右侧显示该状态的卡片（1–2 张可见，其余滚动）。顶栏第二行是 Cursor 花费三项。
 - 点击同一行或窗口空白处收回；`Esc` 亦可收回。
 - 卡片：圆角 + 标题（`#编号 标题`）/ 仓库 · 相对时间（closed 项追加「已关闭」）/ 灰色结论 / 幽灵按钮「打开 GitHub」；点该按钮用系统浏览器打开原 Issue（点卡片本体不会开浏览器）。
 - 启动时探测本机 board HTTP；未起则拉起 `node --env-file-if-exists=.env server/index.js`（工作目录为仓根）；壳退出默认不杀 server。
 - **拉取结果会明确反映在顶栏**：成功显示 `已同步 · 刚刚`；拉取 / HTTP / 反序列化任一失败则显示 `拉取失败` 并标红（带上次成功时间），**不会**继续冒充已同步。失败时保留上一版列与卡片（避免闪空白），但顶栏始终反映真实状态。
+- **展开顶栏第二行是花费**：随看板轮询一起请求 `GET /api/cursor/spend`，短文案如 `Bot $34 · Cursor $73 · 限 $601`（Grok Bot / Cursor 含云端智能体 / 支出限额）。收起条不显示。花费失败只把这一行标红（未配置、会话失效或拉取失败），**不会**改写成「已同步」，也**不会**清掉看板列。展开窗因此略增高到约 250×252。
 - `/api/board` 的 `linkedPRs` 是数字数组（如 `[62]`），`Models.cs` 用 `LinkedPrsConverter` 读取，同时容忍字符串写法；单个字段异常不会拖垮整板。
 - 开机自启写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WorkflowBoard`，只在托盘菜单里开关，不需要管理员权限。
 
@@ -184,7 +188,7 @@ dotnet run --project desktop-win
 | 路径 | 说明 |
 |------|------|
 | `repos.yaml` | 多仓配置：QE / PQE / 看板本仓 + `columns` 列定义 + wf label 约定 + `doneClosedDays` |
-| `server/` | 服务端：`index.js`(HTTP+路由+缓存+热重载) / `aggregate.js`(逐仓采集+closed 补充) / `github.js`(GitHub API，含可见仓列表) / `config.js`(配置+token+窗口天数) / `repos.js`(repos.yaml 合并写回) / `board.js`(归一化+分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
+| `server/` | 服务端：`index.js`(HTTP+路由+缓存+热重载) / `aggregate.js`(逐仓采集+closed 补充) / `github.js`(GitHub API，含可见仓列表) / `cursorSpend.js`(Dashboard Spending 代理，cookie 不出响应) / `config.js`(配置+token+窗口天数) / `repos.js`(repos.yaml 合并写回) / `board.js`(归一化+分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
 | `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/拖拽/吸附/轨道/卡片) / `RepoPickerWindow.xaml(.cs)`(配置跟踪仓弹窗) / `RepoPickerViewModel.cs`(勾选状态机) / `TrayIcon.cs`(托盘图标与菜单) / `AutoStart.cs`(开机自启) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与同步态) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `LinkedPrsConverter.cs`(linkedPRs 容错) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
 | `test/` | 单元测试 + 端到端聚合回归（`npm test`，node:test；`aggregate.test.js` 用本地 stub GitHub） |
 
@@ -207,6 +211,7 @@ dotnet run --project desktop-win
 | `ALLOW_REMOTE_WRITE` | 否 | `true` 时允许非本机调用 `PUT /api/repos`（默认只允许 127.0.0.1/::1） |
 | `ENRICH_LINKED_PRS` | 否 | `true` 时额外用 timeline 补充关联 PR（默认关闭，省配额） |
 | `DONE_CLOSED_DAYS` | 否 | 「已完成」列额外保留 closed issue 的天数，默认 14；优先于 `repos.yaml` 的 `doneClosedDays` |
+| `CURSOR_SESSION_TOKEN` | 否 | Cursor 网页会话 cookie（`WorkosCursorSessionToken` 原值）。仅服务端用来拉 Spending；不进响应、不进壳。缺省时花费行显示未配置，看板仍可用 |
 | `WORKFLOW_BOARD_URL` | 否 | 壳端 board 服务地址，默认 http://localhost:3000（壳自定义 PORT 时设置） |
 
 `.env` / `.env.*` 已在 `.gitignore` 忽略（仅保留 `.env.example`）。**严禁提交真实 token**。

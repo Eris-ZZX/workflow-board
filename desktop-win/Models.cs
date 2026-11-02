@@ -140,3 +140,19 @@ public sealed class ReposPutItem
     public string Repo { get; set; } = "";
     public string? Name { get; set; }
 }
+
+/// <summary>
+/// GET /api/cursor/spend。金额是美元；<c>Text</c> 为展开顶栏短文案。
+/// 服务端不会在这个对象里放会话 cookie。
+/// </summary>
+public sealed class CursorSpendInfo
+{
+    public bool Ok { get; set; }
+    public double? GrokBotSpend { get; set; }
+    public double? CursorSpend { get; set; }
+    public double? SpendLimit { get; set; }
+    public string? Text { get; set; }
+    public string? Error { get; set; }
+    public string? Code { get; set; }
+    public string? AsOf { get; set; }
+}
