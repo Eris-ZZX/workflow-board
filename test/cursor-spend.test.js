@@ -14,6 +14,7 @@ const {
   classifyCategory,
   summarizeEvents,
   extractSpendLimit,
+  resolvePeriodWindow,
   formatSpendText,
   formatUsd,
   CursorSpendError,
@@ -48,14 +49,28 @@ function periodPayload(extra = {}) {
   };
 }
 
+function billingCyclePayload() {
+  return {
+    startDateEpochMillis: Date.parse('2026-11-01T00:00:00.000Z'),
+    endDateEpochMillis: Date.parse('2026-12-01T00:00:00.000Z'),
+  };
+}
+
 function productDaily() {
   return {
     categories: ['Grok Bot', 'Cursor', 'Cloud Agents'],
+    // 对齐 Spending 日浮层的支出限额（分）。
+    effectiveLimitCents: 60100,
     dailySpend: [
       { day: '2026-10-20', category: 'Grok Bot', spendCents: 2000 },
       { day: '2026-10-21', category: 'Grok Bot', spendCents: 1400 },
       { day: '2026-10-20', category: 'Cursor', spendCents: 5000 },
       { day: '2026-10-21', category: 'Cloud Agents', spendCents: 2300 },
+      // 当前账单周期（11-01 → 12-01）内的行，供 billing-cycle 优先路径使用。
+      { day: '2026-11-02', category: 'Grok Bot', spendCents: 2000 },
+      { day: '2026-11-03', category: 'Grok Bot', spendCents: 1400 },
+      { day: '2026-11-02', category: 'Cursor', spendCents: 5000 },
+      { day: '2026-11-03', category: 'Cloud Agents', spendCents: 2300 },
     ],
   };
 }
@@ -67,6 +82,8 @@ function modelDaily() {
     dailySpend: [
       { day: '2026-10-20', category: 'grok-bot-default', spendCents: 100 },
       { day: '2026-10-20', category: 'composer-2.5', spendCents: 100 },
+      { day: '2026-11-02', category: 'grok-bot-default', spendCents: 100 },
+      { day: '2026-11-02', category: 'composer-2.5', spendCents: 100 },
     ],
   };
 }
@@ -92,15 +109,19 @@ function installFetch(state) {
       return jsonResponse(500, { error: `boom ${state.leak}` });
     }
     if (pathName.endsWith('/api/dashboard/get-current-period-usage')) {
-      return jsonResponse(200, periodPayload());
+      return jsonResponse(200, state.period || periodPayload());
+    }
+    if (pathName.endsWith('/api/dashboard/get-current-billing-cycle')) {
+      if (state.billingCycle === null) return jsonResponse(404, { error: 'missing' });
+      return jsonResponse(200, state.billingCycle || billingCyclePayload());
     }
     if (pathName.endsWith('/api/dashboard/get-hard-limit')) {
-      return jsonResponse(200, hardLimitPayload());
+      return jsonResponse(200, state.hardLimit || hardLimitPayload());
     }
     if (pathName.endsWith('/api/dashboard/get-daily-spend-by-category')) {
       const body = JSON.parse(init.body || '{}');
-      if (body.groupBy === 3) return jsonResponse(200, productDaily());
-      if (body.groupBy === 1) return jsonResponse(200, modelDaily());
+      if (body.groupBy === 3) return jsonResponse(200, state.productDaily || productDaily());
+      if (body.groupBy === 1) return jsonResponse(200, state.modelDaily || modelDaily());
       return jsonResponse(200, { dailySpend: [] });
     }
     if (pathName.endsWith('/api/dashboard/get-filtered-usage-events')) {
@@ -122,7 +143,7 @@ test('classifyCategory: Bot / Cursor / 云端智能体', () => {
   assert.equal(classifyCategory('Included'), 'spend-type');
 });
 
-test('extractSpendLimit: 用支出限额（分→美元），不用套餐 included limit', () => {
+test('extractSpendLimit: effectiveLimitCents > spendLimitUsage > hardLimit，不用套餐 included', () => {
   const period = periodPayload();
   assert.equal(extractSpendLimit(period, hardLimitPayload()), 601);
   assert.equal(extractSpendLimit(
@@ -134,6 +155,32 @@ test('extractSpendLimit: 用支出限额（分→美元），不用套餐 includ
     { noUsageBasedAllowed: true },
   ), 0);
   assert.equal(extractSpendLimit({ spendLimitUsage: {} }, {}), null);
+  // daily-spend 的 effectiveLimitCents 优先于 spendLimitUsage / hardLimit。
+  assert.equal(extractSpendLimit(
+    { spendLimitUsage: { individualLimit: 99900 } },
+    { hardLimit: 80000 },
+    [{ effectiveLimitCents: 60100 }],
+  ), 601);
+  assert.equal(extractSpendLimit(
+    { spendLimitUsage: {} },
+    { hardLimit: 80000 },
+    [{ effectiveLimitCents: 60100 }, { dailySpend: [] }],
+  ), 601);
+});
+
+test('resolvePeriodWindow: billing-cycle 优先；period 起止无效时不退近 30 天', () => {
+  const cycle = billingCyclePayload();
+  const badPeriod = {
+    billingCycleStart: '2026-11-01T00:00:00.000Z',
+    billingCycleEnd: '2026-11-01T00:00:00.000Z',
+  };
+  const resolved = resolvePeriodWindow(badPeriod, cycle);
+  assert.equal(resolved.start, Date.parse('2026-11-01T00:00:00.000Z'));
+  assert.equal(resolved.end, Date.parse('2026-12-01T00:00:00.000Z'));
+
+  const fromPeriod = resolvePeriodWindow(periodPayload(), null);
+  assert.equal(fromPeriod.start, Date.parse('2026-10-02T00:00:00.000Z'));
+  assert.equal(fromPeriod.end, Date.parse('2026-11-02T00:00:00.000Z'));
 });
 
 test('formatSpendText: 短文案', () => {
@@ -179,7 +226,8 @@ test('getCursorSpend: 产品拆分优先，限额 601，返回值不含 token', 
   assert.equal(spend.text, 'Bot $34 · Cursor $73 · 限 $601');
   assert.equal(spend.source, 'daily-spend');
   assert.equal(spend.cached, false);
-  assert.equal(spend.period.start, '2026-10-02T00:00:00.000Z');
+  assert.equal(spend.period.start, '2026-11-01T00:00:00.000Z');
+  assert.equal(spend.period.end, '2026-12-01T00:00:00.000Z');
   const body = JSON.stringify(spend);
   assert.equal(body.includes(OTHER_TOKEN), false);
   assert.equal(body.includes('WorkosCursorSessionToken'), false);
@@ -237,6 +285,40 @@ test('getCursorSpend: 日序列没有产品拆分时回退到 usage events', asy
     origin: 'http://dashboard.test',
   });
   assert.equal(spend.source, 'usage-events');
+  assert.equal(spend.grokBotSpend, 34);
+  assert.equal(spend.cursorSpend, 73);
+  assert.equal(spend.spendLimit, 601);
+  assert.equal(JSON.stringify(spend).includes(OTHER_TOKEN), false);
+  clearSpendCache();
+});
+
+test('getCursorSpend: period 起止相同 → 用 billing-cycle；限额用 effectiveLimitCents', async () => {
+  clearSpendCache();
+  const state = {
+    calls: 0,
+    cookies: [],
+    origins: [],
+    mode: 'ok',
+    leak: OTHER_TOKEN,
+    period: {
+      billingCycleStart: '2026-11-01T00:00:00.000Z',
+      billingCycleEnd: '2026-11-01T00:00:00.000Z',
+      planUsage: { limit: 2000 },
+      // 故意给错限额，证明 effectiveLimitCents 优先。
+      spendLimitUsage: { individualLimit: 99900 },
+    },
+    hardLimit: { hardLimit: 80000, noUsageBasedAllowed: false },
+    billingCycle: billingCyclePayload(),
+  };
+  const spend = await getCursorSpend({
+    token: OTHER_TOKEN,
+    ttlMs: 0,
+    fetchImpl: installFetch(state),
+    origin: 'http://dashboard.test',
+  });
+  assert.equal(spend.ok, true);
+  assert.equal(spend.period.start, '2026-11-01T00:00:00.000Z');
+  assert.equal(spend.period.end, '2026-12-01T00:00:00.000Z');
   assert.equal(spend.grokBotSpend, 34);
   assert.equal(spend.cursorSpend, 73);
   assert.equal(spend.spendLimit, 601);
@@ -360,6 +442,10 @@ const upstreamServer = http.createServer(async (req, res) => {
   }
   if (req.url.includes('get-current-period-usage')) {
     send(200, periodPayload());
+    return;
+  }
+  if (req.url.includes('get-current-billing-cycle')) {
+    send(200, billingCyclePayload());
     return;
   }
   if (req.url.includes('get-hard-limit')) {

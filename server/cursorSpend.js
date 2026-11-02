@@ -255,9 +255,20 @@ function summarizeEvents(events) {
   return summary;
 }
 
-// 支出限额：spendLimitUsage 的 *Limit 是「分」；get-hard-limit 的 hardLimit 是「美元」。
+// 支出限额优先级：
+//   1) get-daily-spend-by-category 的 effectiveLimitCents（分）——对齐 Spending 日浮层
+//   2) spendLimitUsage.*Limit（分）
+//   3) get-hard-limit 的 hardLimit（美元；常远大于日限额，最后才用）
 // planUsage.limit 是套餐内额度，不是支出限额，这里故意不读。
-function extractSpendLimit(period, hardLimit) {
+function extractSpendLimit(period, hardLimit, dailyPayloads) {
+  const payloads = Array.isArray(dailyPayloads)
+    ? dailyPayloads
+    : (dailyPayloads ? [dailyPayloads] : []);
+  for (const payload of payloads) {
+    if (!payload || typeof payload !== 'object') continue;
+    const cents = firstNumber(payload, ['effectiveLimitCents', 'effective_limit_cents']);
+    if (cents !== null) return dollarsFromCents(cents);
+  }
   const slu = period?.spendLimitUsage || period?.spend_limit_usage || {};
   const individual = firstNumber(slu, ['individualLimit', 'individual_limit']);
   if (individual !== null) return dollarsFromCents(individual);
@@ -273,19 +284,52 @@ function extractSpendLimit(period, hardLimit) {
   return null;
 }
 
-function periodWindow(period) {
-  const start = toMs(period?.billingCycleStart ?? period?.billing_cycle_start);
-  const end = toMs(period?.billingCycleEnd ?? period?.billing_cycle_end);
+function windowFromFields(startRaw, endRaw) {
+  const start = toMs(startRaw);
+  const end = toMs(endRaw);
   if (start !== null && end !== null && end > start) return { start, end };
-  const now = Date.now();
+  return null;
+}
+
+// get-current-period-usage 有时会返回 billingCycleStart === billingCycleEnd，不可用。
+function periodWindowFromUsage(period) {
+  if (!period || typeof period !== 'object') return null;
+  return windowFromFields(
+    period.billingCycleStart ?? period.billing_cycle_start,
+    period.billingCycleEnd ?? period.billing_cycle_end,
+  );
+}
+
+// 账单周期：优先 get-current-billing-cycle 的 epoch 毫秒字段。
+function periodWindowFromBillingCycle(cycle) {
+  if (!cycle || typeof cycle !== 'object') return null;
+  return windowFromFields(
+    cycle.startDateEpochMillis ?? cycle.start_date_epoch_millis ?? cycle.startDate ?? cycle.start,
+    cycle.endDateEpochMillis ?? cycle.end_date_epoch_millis ?? cycle.endDate ?? cycle.end,
+  );
+}
+
+function fallbackRollingWindow(now = Date.now()) {
   return { start: now - 30 * 24 * 60 * 60 * 1000, end: now };
 }
 
-function buildSnapshot({ summary, period, hardLimit, source, complete }) {
-  const window = periodWindow(period);
+// 周期优先 billing-cycle；period-usage 窗口仅在有效（end>start）时作为次选；再不行才近 30 天。
+function resolvePeriodWindow(period, billingCycle, now = Date.now()) {
+  return periodWindowFromBillingCycle(billingCycle)
+    || periodWindowFromUsage(period)
+    || fallbackRollingWindow(now);
+}
+
+// 兼容旧调用：只看 period-usage；无效时退近 30 天。
+function periodWindow(period) {
+  return periodWindowFromUsage(period) || fallbackRollingWindow();
+}
+
+function buildSnapshot({ summary, period, hardLimit, dailyPayloads, window, source, complete }) {
+  const resolved = window || resolvePeriodWindow(period, null);
   const grokBotSpend = dollarsFromCents(summary.grokCents);
   const cursorSpend = dollarsFromCents(summary.cursorCents);
-  const spendLimit = extractSpendLimit(period, hardLimit);
+  const spendLimit = extractSpendLimit(period, hardLimit, dailyPayloads);
   const spend = { grokBotSpend, cursorSpend, spendLimit };
   return {
     ok: true,
@@ -295,8 +339,8 @@ function buildSnapshot({ summary, period, hardLimit, source, complete }) {
     text: formatSpendText(spend),
     asOf: new Date().toISOString(),
     period: {
-      start: new Date(window.start).toISOString(),
-      end: new Date(window.end).toISOString(),
+      start: new Date(resolved.start).toISOString(),
+      end: new Date(resolved.end).toISOString(),
     },
     source,
     complete: complete !== false,
@@ -386,7 +430,11 @@ async function loadDailySummaries(ctx, window) {
     },
     ctx,
   )));
-  return chooseDailySummary(payloads, window);
+  const present = payloads.filter(Boolean);
+  return {
+    summary: chooseDailySummary(present, window),
+    payloads: present,
+  };
 }
 
 function eventRows(payload) {
@@ -433,9 +481,12 @@ async function loadFresh(token, opts) {
     fetchImpl: opts.fetchImpl || fetch,
   };
   const period = await dashboardPost('/api/dashboard/get-current-period-usage', {}, ctx);
+  const billingCycle = await tryPost('/api/dashboard/get-current-billing-cycle', {}, ctx);
   const hardLimit = await tryPost('/api/dashboard/get-hard-limit', {}, ctx);
-  const window = periodWindow(period);
-  let summary = await loadDailySummaries(ctx, window);
+  const window = resolvePeriodWindow(period, billingCycle);
+  const daily = await loadDailySummaries(ctx, window);
+  let summary = daily.summary;
+  let dailyPayloads = daily.payloads;
   let source = 'daily-spend';
   let complete = true;
   if (!summary) {
@@ -447,7 +498,7 @@ async function loadFresh(token, opts) {
     source = 'usage-events';
     complete = events.complete;
   }
-  return buildSnapshot({ summary, period, hardLimit, source, complete });
+  return buildSnapshot({ summary, period, hardLimit, dailyPayloads, window, source, complete });
 }
 
 let cache = null;
@@ -514,6 +565,10 @@ module.exports = {
   chooseDailySummary,
   summarizeEvents,
   extractSpendLimit,
+  resolvePeriodWindow,
+  periodWindowFromBillingCycle,
+  periodWindowFromUsage,
+  periodWindow,
   formatUsd,
   formatSpendText,
   buildSnapshot,
