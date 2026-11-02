@@ -62,9 +62,16 @@ function readToken() {
   return process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 }
 
+// Cursor 网页会话（WorkosCursorSessionToken 的 cookie 原值）。
+// 只给服务端代理 Dashboard Spending 用，绝不下发到桌面壳或任何响应体。
+function readCursorSessionToken() {
+  return String(process.env.CURSOR_SESSION_TOKEN || '').trim();
+}
+
 module.exports = {
   loadConfig,
   readToken,
+  readCursorSessionToken,
   resolveConfigPath,
   resolveDoneClosedDays,
   parseDoneClosedDays,

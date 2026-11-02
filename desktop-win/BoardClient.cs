@@ -91,6 +91,76 @@ public sealed class BoardClient : IDisposable
         }
     }
 
+    /// <summary>
+    /// 拉取花费三项。HTTP / 解析失败返回 <c>Ok=false</c>，不抛到看板同步路径，
+    /// 以免花费故障把顶栏改成「已同步」或反过来拖垮看板。
+    /// </summary>
+    public async Task<CursorSpendInfo> GetSpendAsync(CancellationToken ct = default)
+    {
+        HttpResponseMessage resp;
+        try
+        {
+            resp = await _http.GetAsync("/api/cursor/spend", ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return SpendFailure("花费拉取失败");
+        }
+
+        using (resp)
+        {
+            string text;
+            try
+            {
+                text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                return SpendFailure("花费拉取失败");
+            }
+
+            CursorSpendInfo? spend = null;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(text))
+                    spend = JsonSerializer.Deserialize<CursorSpendInfo>(text, _json);
+            }
+            catch (JsonException)
+            {
+                spend = null;
+            }
+
+            if (spend is null)
+                return SpendFailure("花费拉取失败");
+
+            if (!resp.IsSuccessStatusCode || !spend.Ok)
+            {
+                return new CursorSpendInfo
+                {
+                    Ok = false,
+                    Error = string.IsNullOrWhiteSpace(spend.Error) ? "花费拉取失败" : spend.Error,
+                    Code = spend.Code,
+                };
+            }
+
+            return spend;
+        }
+    }
+
+    private static CursorSpendInfo SpendFailure(string message) => new()
+    {
+        Ok = false,
+        Error = message,
+    };
+
     public void Dispose() => _http.Dispose();
 
     /// <summary>拉当前跟踪列表（GET /api/repos）。失败抛 <see cref="ReposApiException"/>。</summary>
