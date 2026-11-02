@@ -71,10 +71,47 @@ public partial class MainWindow : Window
             dockLeft: () => DockToEdge(right: false),
             dockRight: () => DockToEdge(right: true),
             refresh: () => _ = LoadBoardAsync(),
+            configureRepos: () => _ = ConfigureReposAsync(),
             exit: ExitApp,
             toggleAutoStart: OnToggleAutoStart);
         _tray.BindVisibilityLabel(() => IsVisible ? "隐藏看板" : "显示看板");
         _tray.SetDockState(_docked, _dockedRight);
+    }
+
+    private RepoPickerWindow? _picker;
+
+    /// <summary>
+    /// 托盘「配置跟踪仓」：打开弹窗勾选 → PUT /api/repos（服务端写 repos.yaml 并热重载）
+    /// → 成功后立刻用新仓清单重拉看板。同一时刻只允许一个弹窗。
+    /// </summary>
+    private async Task ConfigureReposAsync()
+    {
+        if (_picker is not null)
+        {
+            _picker.Activate();
+            return;
+        }
+
+        // 弹窗自己拉数据；这里先确保服务在跑（冷启动时壳会去拉）。
+        if (!await _client.IsHealthyAsync(TimeSpan.FromSeconds(2), _cts.Token).ConfigureAwait(true))
+        {
+            await EnsureServerAsync().ConfigureAwait(true);
+        }
+
+        var picker = new RepoPickerWindow(_client, LoadBoardAsync);
+        picker.Owner = this;
+        picker.Closed += (_, _) =>
+        {
+            var saved = picker.Saved;
+            var summary = picker.SaveSummary;
+            _picker = null;
+            if (!saved) return;
+            _vm.SetStatusOnly(summary);
+            _tray?.ShowBalloon("跟踪仓已更新", summary);
+        };
+        _picker = picker;
+        picker.Show();
+        picker.Activate();
     }
 
     // —— 托盘 / 生命周期 ——
@@ -84,6 +121,8 @@ public partial class MainWindow : Window
         if (_exitRequested)
         {
             _cts.Cancel();
+            _picker?.Close();
+            _picker = null;
             _tray?.Dispose();
             _tray = null;
             return;
