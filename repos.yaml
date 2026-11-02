@@ -12,6 +12,18 @@
 #   wf:done     已完成（待观察 / 归档）
 #   wf:blocked  阻塞（有外部依赖）
 # 若某 issue 同时挂了多个 wf:*（违反约定），按下方 columns 顺序取第一个命中的列。
+#
+# --- closed issue 补充（「已完成」列）------------------------------
+# 关单后 issue 仍是 closed 状态，若只拉 open，「已完成」列会随关单变空。
+# 因此本看板对各仓额外拉一次 state=closed&labels=wf:done，并把 closed_at 在
+# 最近 N 天内的项并入「已完成」列（与 open+wf:done 混排、按 updatedAt 倒序、按编号去重）。
+#   N 默认 14 天；优先级：环境变量 DONE_CLOSED_DAYS > 本文件顶层 doneClosedDays > 14。
+#   非法值（非正整数 / 缺失）一律回落 14。
+# 其它列（backlog/doing/review/blocked）始终只收 open issue；
+# 未挂 wf:done 的 closed issue 不会被拉取，也不会进入看板。
+
+# 「已完成」列 closed 项保留天数（正整数，缺省 14；环境变量 DONE_CLOSED_DAYS 优先）
+doneClosedDays: 14
 
 repos:
   - id: qe-workbench

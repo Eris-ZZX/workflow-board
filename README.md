@@ -64,9 +64,24 @@ dotnet run --project desktop-win
 |------|------|
 | `GET /` | 服务概览（纯文本自检） |
 | `GET /api/board` | 聚合 JSON：`{ ok, fetchedAt, total, columns: [{key,title,label,rows}] }` |
-| `GET /api/health` | 健康检查：配置概览 + token 是否已设置（不含 token 本体） |
+| `GET /api/health` | 健康检查：配置概览 + token 是否已设置（不含 token 本体），含 `doneClosedDays` |
 
-`/api/board` 每行结构：`{ id, repo, repoName, number, title, url, state, labels, wf, assignees[], updatedAt, createdAt, task, conclusion, dataNote, linkedPRs[] }`。
+`/api/board` 每行结构：`{ id, repo, repoName, number, title, url, state, labels, wf, assignees[], updatedAt, createdAt, closedAt, task, conclusion, dataNote, linkedPRs[] }`。
+
+`state` 如实为 `open` 或 `closed`（不再一律 `open`）；`closedAt` 仅 closed 行有值。
+
+## 「已完成」列：补充近期 closed issue
+
+关单后 issue 状态变为 `closed`，若只看 open，「已完成」列会随关单变空。因此看板在原有
+**open + 各 `wf:*` label** 的拉取之外，对每个仓额外拉一次 `state=closed&labels=wf:done`：
+
+- 只保留 `closed_at` 在最近 **N 天**内的 closed 项，并入 `done` 列，与 open+`wf:done` 混排。
+- `N` 默认 **14**；优先级 `环境变量 DONE_CLOSED_DAYS` > `repos.yaml` 顶层 `doneClosedDays` > 14；非正整数 / 缺失一律回落 14。
+- 去重：按 `id`（`<repo>#<number>`）同一 issue 只留一条，open 优先。
+- 排序：`done` 列内仍按 `updatedAt` 倒序（open / closed 统一排序）。
+- 其它列（`wf:backlog` / `wf:doing` / `wf:review` / `wf:blocked`）**始终只收 open**。
+- 未挂 `wf:done` 的 closed issue 不会被拉取，也不会进入任何列。
+- closed 侧拉取失败（限流 / 权限）只降级这一补充块，open 数据照常上板。
 
 ## wf label 约定（互斥工作流状态）
 
@@ -80,13 +95,18 @@ dotnet run --project desktop-win
 | `wf:done` | 已完成 | 待观察 / 归档 |
 | `wf:blocked` | 阻塞 | 有外部依赖 |
 
+> `wf:done` 列额外收纳最近 N 天内 **closed** 且仍挂 `wf:done` 的 issue（避免关单后 done 列变空），
+> 详见上文「已完成」列一节；其它列仍只收 open issue。
+
 若一个 issue 挂了多个 `wf:*`（违反约定），看板按 `repos.yaml` 的 `columns` 顺序取第一个命中的列。无 `wf:*` 的 open issue 不进入看板。
 
 ### 增加 / 修改仓库
 
 编辑 `repos.yaml` 的 `repos` 段（`id` / `name` / `owner` / `repo`，可选本机 `path`，`labels` 照抄五个 `wf:*`）。本仓自己也已上板（`id: workflow-board`，名称「看板本仓」）。
 
-> ⚠️ **改完必须重启 Node 服务**：`/api/board` 的仓库清单在服务启动时读取一次（`server/index.js` 的模块级 `config`），**没有热重载**。只重启壳不够，得停掉旧 `node` 进程再 `npm start`；`/api/health` 会轻量重读配置，可用它核对仓库是否已生效。
+`.env` / `.env.*` 已在 `.gitignore` 忽略（仅保留 `.env.example`）。**严禁提交真实 token**。
+
+> ⚠️ **改完必须重启 Node 服务**：`/api/board` 的仓库清单在服务启动时读取一次（`server/index.js` 的模块级 `config`），**没有热重载**。只重启壳不够，得停掉旧 `node` 进程再 `npm start`；`/api/health` 会轻量重读配置，可用它核对仓库与 `doneClosedDays` 是否已生效。
 
 ## Issue 正文约定（在 QE / PQE 仓内维护）
 
@@ -119,7 +139,7 @@ dotnet run --project desktop-win
 - 收起态：**约 40×140 px**，5 行对应全部 `wf:*` 列；每行 = 左侧颜色条 + 粗体计数 + 两字标签（待办 / 进行 / 评审 / 完成 / 阻塞）。
 - 展开态：**约 250×240 px**，左侧保留同一组 5 行竖排轨道（当前行高亮），右侧显示该状态的卡片（1–2 张可见，其余滚动）。
 - 点击同一行或窗口空白处收回；`Esc` 亦可收回。
-- 卡片：圆角 + 标题（`#编号 标题`）/ 仓库 · 相对时间 / 灰色结论 / 幽灵按钮「打开 GitHub」；点该按钮用系统浏览器打开原 Issue（点卡片本体不会开浏览器）。
+- 卡片：圆角 + 标题（`#编号 标题`）/ 仓库 · 相对时间（closed 项追加「已关闭」）/ 灰色结论 / 幽灵按钮「打开 GitHub」；点该按钮用系统浏览器打开原 Issue（点卡片本体不会开浏览器）。
 - 启动时探测本机 board HTTP；未起则拉起 `node --env-file-if-exists=.env server/index.js`（工作目录为仓根）；壳退出默认不杀 server。
 - **拉取结果会明确反映在顶栏**：成功显示 `已同步 · 刚刚`；拉取 / HTTP / 反序列化任一失败则显示 `拉取失败` 并标红（带上次成功时间），**不会**继续冒充已同步。失败时保留上一版列与卡片（避免闪空白），但顶栏始终反映真实状态。
 - `/api/board` 的 `linkedPRs` 是数字数组（如 `[62]`），`Models.cs` 用 `LinkedPrsConverter` 读取，同时容忍字符串写法；单个字段异常不会拖垮整板。
@@ -142,10 +162,10 @@ dotnet run --project desktop-win
 
 | 路径 | 说明 |
 |------|------|
-| `repos.yaml` | 多仓配置：QE / PQE / 看板本仓 + `columns` 列定义 + wf label 约定 |
-| `server/` | 服务端：`index.js`(HTTP+聚合) / `github.js`(GitHub API) / `config.js`(配置+token) / `board.js`(分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
+| `repos.yaml` | 多仓配置：QE / PQE / 看板本仓 + `columns` 列定义 + wf label 约定 + `doneClosedDays` |
+| `server/` | 服务端：`index.js`(HTTP+缓存) / `aggregate.js`(逐仓采集+closed 补充) / `github.js`(GitHub API) / `config.js`(配置+token+窗口天数) / `board.js`(归一化+分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
 | `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/拖拽/吸附/轨道/卡片) / `TrayIcon.cs`(托盘图标与菜单) / `AutoStart.cs`(开机自启) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与同步态) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `LinkedPrsConverter.cs`(linkedPRs 容错) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
-| `test/` | 单元测试（`npm test`，node:test） |
+| `test/` | 单元测试 + 端到端聚合回归（`npm test`，node:test；`aggregate.test.js` 用本地 stub GitHub） |
 
 ## 开发约定
 
@@ -161,6 +181,9 @@ dotnet run --project desktop-win
 | `GH_TOKEN` | 备选 | 与 GITHUB_TOKEN 二选一（优先 GITHUB_TOKEN） |
 | `PORT` | 否 | 服务端口，默认 3000 |
 | `REPOS_YAML` | 否 | repos.yaml 的替代路径（测试用） |
+| `GITHUB_API` | 否 | GitHub API 基址，默认 https://api.github.com（测试指向本地 stub） |
+| `ENRICH_LINKED_PRS` | 否 | `true` 时额外用 timeline 补充关联 PR（默认关闭，省配额） |
+| `DONE_CLOSED_DAYS` | 否 | 「已完成」列额外保留 closed issue 的天数，默认 14；优先于 `repos.yaml` 的 `doneClosedDays` |
 | `WORKFLOW_BOARD_URL` | 否 | 壳端 board 服务地址，默认 http://localhost:3000（壳自定义 PORT 时设置） |
 
 `.env` / `.env.*` 已在 `.gitignore` 忽略（仅保留 `.env.example`）。**严禁提交真实 token**。

@@ -1,4 +1,7 @@
 # 端到端自测用的最小配置（不参与生产）
+# doneClosedDays：「已完成」列额外保留 closed 天数（缺省 14；env DONE_CLOSED_DAYS 优先）
+doneClosedDays: 14
+
 repos:
   - id: qe-workbench
     name: QE工作台

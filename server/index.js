@@ -7,8 +7,8 @@
 // 前端消费方：desktop-win/（WPF 贴边原生壳）；本仓不再内置网页前端。
 const http = require('node:http');
 const { loadConfig, readToken } = require('./config');
-const { fetchIssuesByLabels, fetchLinkedPRs } = require('./github');
-const { normalizeIssue, buildBoard } = require('./board');
+const { collectIssues } = require('./aggregate');
+const { buildBoard } = require('./board');
 
 let boardCache = null;
 let cacheError = null;
@@ -49,27 +49,13 @@ async function refreshBoard(force = false) {
 
   inFlight = true;
   try {
-    const issues = [];
-    for (const repo of config.repos) {
-      // 每仓拉 open issues（labels 过滤在 github.js 内按 label 分别拉取去重）。
-      const raw = await fetchIssuesByLabels(repo.owner, repo.repo, config.columns.map((c) => c.label), {
-        maxPages: 2,
-      });
-      for (const it of raw) {
-        const issue = normalizeIssue(repo, it);
-        // 可选 enrich：把 timeline 抓到的关联 PR 补进 linkedPRs（已去重）。
-        if (ENRICH_LINKED_PRS) {
-          try {
-            const prs = await fetchLinkedPRs(repo.owner, repo.repo, it.number, { maxPages: 1 });
-            const nums = prs.map((p) => p.number);
-            issue.linkedPRs = [...new Set([...(issue.linkedPRs || []), ...nums])];
-          } catch {
-            // timeline 失败（限流/权限）时静默降级，正文提取的 PR 仍在。
-          }
-        }
-        issues.push(issue);
-      }
-    }
+    const issues = await collectIssues(config, {
+      enrichLinkedPRs: ENRICH_LINKED_PRS,
+      onClosedError: (err, repo) => {
+        // closed 侧失败只降级「已完成」列的补充项，open 数据照常上板。
+        console.warn(`[workflow-board] closed wf:done 拉取失败（${repo.repo}）: ${err.message}`);
+      },
+    });
     boardCache = buildBoard(config, issues);
     cacheError = null;
     cacheAt = Date.now();
@@ -114,6 +100,7 @@ function handleApiHealth(req, res) {
     ok: true,
     repos: cfg.repos.map((r) => ({ id: r.id, repo: `${r.owner}/${r.repo}` })),
     columns: cfg.columns.length,
+    doneClosedDays: cfg.doneClosedDays,
     tokenSet: Boolean(readToken()),
     tokenSource: readToken() ? 'env' : 'none',
     cached: Boolean(boardCache),
@@ -154,6 +141,7 @@ const PORT = Number(process.env.PORT) || 3000;
 server.listen(PORT, () => {
   console.log(`[workflow-board] http://localhost:${PORT}`);
   console.log(`[workflow-board] repos: ${config.repos.map((r) => r.repo).join(', ')}`);
+  console.log(`[workflow-board] done 列 closed 窗口: ${config.doneClosedDays} 天`);
   console.log(`[workflow-board] token: ${readToken() ? '从环境变量读取（不出浏览器/壳）' : '未设置（匿名只读，配额有限）'}`);
 });
 

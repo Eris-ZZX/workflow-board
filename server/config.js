@@ -12,6 +12,23 @@ function norm(v) {
   return v === null || v === undefined ? '' : String(v);
 }
 
+// 「已完成」列额外保留 closed issue 的默认时间窗口（天）。
+const DEFAULT_DONE_CLOSED_DAYS = 14;
+
+// 仅接受正整数（含纯数字字符串）；其它一律视为非法。
+function parseDoneClosedDays(value) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  if (!/^\d+$/.test(text)) return null;
+  const n = Number(text);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+// 窗口天数优先级：环境变量 DONE_CLOSED_DAYS > repos.yaml 顶层 doneClosedDays > 14。
+function resolveDoneClosedDays(yamlValue, envValue = process.env.DONE_CLOSED_DAYS) {
+  return parseDoneClosedDays(envValue) ?? parseDoneClosedDays(yamlValue) ?? DEFAULT_DONE_CLOSED_DAYS;
+}
+
 // 读取并规范化 repos.yaml -> { repos: RepoCfg[], columns: ColumnCfg[] }
 function loadConfig(filePath = resolveConfigPath()) {
   const raw = fs.readFileSync(filePath, 'utf8');
@@ -36,7 +53,7 @@ function loadConfig(filePath = resolveConfigPath()) {
       }))
     : [];
 
-  return { repos, columns };
+  return { repos, columns, doneClosedDays: resolveDoneClosedDays(doc.doneClosedDays) };
 }
 
 // GitHub token 仅服务端读取：环境变量 GITHUB_TOKEN 或 GH_TOKEN。
@@ -45,4 +62,11 @@ function readToken() {
   return process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 }
 
-module.exports = { loadConfig, readToken, resolveConfigPath };
+module.exports = {
+  loadConfig,
+  readToken,
+  resolveConfigPath,
+  resolveDoneClosedDays,
+  parseDoneClosedDays,
+  DEFAULT_DONE_CLOSED_DAYS,
+};
