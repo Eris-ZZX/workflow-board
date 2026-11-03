@@ -20,15 +20,18 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer;
 
     private const double CollapsedWidth = 40;
-    private const double CollapsedHeight = 140;
+    private const double CollapsedRailHeight = 140;
+    private const double RingSlotHeight = 42;
+    private const int RingSlotsVisible = 3;
     private const double ExpandedWidth = 250;
-    // 展开顶栏多一行花费，高度比原来的 240 略增，卡片区保持原大小。
-    private const double ExpandedHeight = 252;
+    // 展开顶栏：同步行 + 花费文案 + 圆环行。圆环行约 44，卡片区保持原来的高度。
+    private const double ExpandedHeight = 300;
 
     /// <summary>距工作区左右边缘多少 DIP 内松手即吸附（可微调）。</summary>
     private const double SnapThreshold = 12;
 
     private TrayIcon? _tray;
+    private SecretsWindow? _secrets;
     private bool _exitRequested;
     private bool _docked;
     private bool _dockedRight = true;
@@ -48,6 +51,13 @@ public partial class MainWindow : Window
         // 首次启动贴在右侧边缘；之后位置完全由用户拖动决定。
         _docked = true;
         _dockedRight = true;
+        _vm.PropertyChanged += (_, e) =>
+        {
+            // 展开高度固定。收起态只在圆环个数跨过 1/2/3 档时改高度，避免 5 秒轮询把窗口重新吸附。
+            if (e.PropertyName != nameof(MainViewModel.Rings) || _vm.IsExpanded) return;
+            if (!double.IsNaN(Height) && Math.Abs(Height - CollapsedHeightForRings()) < 0.5) return;
+            ApplyLayout();
+        };
         ApplyLayout();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -73,6 +83,7 @@ public partial class MainWindow : Window
             dockRight: () => DockToEdge(right: true),
             refresh: () => _ = LoadBoardAsync(),
             configureRepos: () => _ = ConfigureReposAsync(),
+            configureSecrets: () => _ = ConfigureSecretsAsync(),
             exit: ExitApp,
             toggleAutoStart: OnToggleAutoStart);
         _tray.BindVisibilityLabel(() => IsVisible ? "隐藏看板" : "显示看板");
@@ -115,6 +126,34 @@ public partial class MainWindow : Window
         picker.Activate();
     }
 
+    /// <summary>托盘「密钥配置」：写入本机 DPAPI 文件，并让服务丢掉花费/网关缓存。</summary>
+    private async Task ConfigureSecretsAsync()
+    {
+        if (_secrets is not null)
+        {
+            _secrets.Activate();
+            return;
+        }
+
+        if (!await _client.IsHealthyAsync(TimeSpan.FromSeconds(2), _cts.Token).ConfigureAwait(true))
+            await EnsureServerAsync().ConfigureAwait(true);
+
+        var window = new SecretsWindow(_client, ServerProbe.RepoRoot) { Owner = this };
+        window.Closed += (_, _) =>
+        {
+            var saved = window.Saved;
+            var summary = window.SaveSummary;
+            _secrets = null;
+            if (!saved) return;
+            _vm.SetStatusOnly(summary);
+            _tray?.ShowBalloon("密钥已更新", summary);
+            _ = LoadBoardAsync();
+        };
+        _secrets = window;
+        window.Show();
+        window.Activate();
+    }
+
     // —— 托盘 / 生命周期 ——
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -124,6 +163,8 @@ public partial class MainWindow : Window
             _cts.Cancel();
             _picker?.Close();
             _picker = null;
+            _secrets?.Close();
+            _secrets = null;
             _tray?.Dispose();
             _tray = null;
             return;
@@ -183,7 +224,8 @@ public partial class MainWindow : Window
         // 花费与看板并行：花费失败不得改写看板同步态，也不得拖垮列数据。
         var boardTask = LoadBoardCoreAsync();
         var spendTask = LoadSpendCoreAsync();
-        await Task.WhenAll(boardTask, spendTask);
+        var gatewayTask = LoadGatewayCoreAsync();
+        await Task.WhenAll(boardTask, spendTask, gatewayTask);
     }
 
     private async Task LoadBoardCoreAsync()
@@ -228,15 +270,40 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task LoadGatewayCoreAsync()
+    {
+        try
+        {
+            var balances = await _client.GetGatewayBalancesAsync(_cts.Token);
+            _vm.ApplyGateway(balances);
+        }
+        catch (OperationCanceledException)
+        {
+            // 窗口关闭中，忽略。
+        }
+        catch (Exception)
+        {
+            _vm.ApplyGateway(new GatewayBalances { Ok = false, Error = "网关余额拉取失败" });
+        }
+    }
+
     // —— 尺寸 / 贴边 ——
+
+    private double CollapsedHeightForRings()
+    {
+        var count = Math.Max(1, _vm.Rings.Count);
+        var slots = Math.Min(count, RingSlotsVisible);
+        return CollapsedRailHeight + slots * RingSlotHeight;
+    }
 
     /// <summary>
     /// 只调尺寸与视觉状态。贴边时跟随边缘，浮动时绝不改写 Left/Top。
     /// </summary>
+
     private void ApplyLayout()
     {
         var expanded = _vm.IsExpanded;
-        var newHeight = expanded ? ExpandedHeight : CollapsedHeight;
+        var newHeight = expanded ? ExpandedHeight : CollapsedHeightForRings();
         var newWidth = expanded ? ExpandedWidth : CollapsedWidth;
 
         // 展开/收起以垂直中心为锚点，避免窗口整体往下长。
@@ -247,7 +314,7 @@ public partial class MainWindow : Window
         Width = newWidth;
         Height = newHeight;
 
-        CollapsedList.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+        CollapsedRoot.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         ExpandedRoot.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
 
         ApplyChromeState();

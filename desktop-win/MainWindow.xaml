@@ -35,8 +35,13 @@
         </Border.ContextMenu>
 
         <Grid>
-            <!-- ——— 收起态：5 行（颜色条 + 粗计数 + 两字标签） ——— -->
-            <ItemsControl x:Name="CollapsedList" Margin="0,2,0,2" ItemsSource="{Binding Columns}">
+            <!-- ——— 收起态：5 行轨道 + 底部花费圆环 ——— -->
+            <Grid x:Name="CollapsedRoot">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+            <ItemsControl x:Name="CollapsedList" Grid.Row="0" Margin="0,2,0,0" ItemsSource="{Binding Columns}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="1" />
@@ -64,6 +69,23 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+                <ScrollViewer Grid.Row="1" MaxHeight="126" Margin="0,0,0,2"
+                              VerticalScrollBarVisibility="Hidden"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding Rings}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <local:SpendRingView HorizontalAlignment="Center" Margin="0,1,0,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
 
             <!-- ——— 展开态：左 5 行轨道 + 右卡片列 ——— -->
             <Grid x:Name="ExpandedRoot" Visibility="Collapsed">
@@ -81,6 +103,7 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="14" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <DockPanel Grid.Row="0" LastChildFill="False">
                         <Button x:Name="DockLeftButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
@@ -133,6 +156,22 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <ScrollViewer Grid.Row="2" Margin="0,1,0,0" MaxHeight="44"
+                                  HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Rings}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <local:SpendRingView Margin="1,0,3,0" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </Grid>
 
                 <!-- 左轨道：同一组 5 行，选中行高亮 -->

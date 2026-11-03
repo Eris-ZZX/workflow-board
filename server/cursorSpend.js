@@ -8,6 +8,7 @@
 //   cursorSpend   Cursor 花费，含云端智能体（Bot 拉起的 cloud agent 也算在这里）
 //   spendLimit    支出限额（不是套餐内 included 额度）
 const crypto = require('node:crypto');
+const { getSecrets, SecretStoreError } = require('./secrets');
 
 const DEFAULT_TTL_MS = 10 * 60 * 1000;
 const DASHBOARD_ORIGIN = 'https://cursor.com';
@@ -114,6 +115,14 @@ function formatUsd(dollars) {
 
 function formatSpendText(spend) {
   return `Bot ${formatUsd(spend.grokBotSpend)} · Cursor ${formatUsd(spend.cursorSpend)} · 限 ${formatUsd(spend.spendLimit)}`;
+}
+
+// 已用 / 限额，保留一位小数。限额缺失或为 0 时没有百分比（圆环只画轨道）。
+function usedPercent(used, limit) {
+  const u = Number(used);
+  const l = Number(limit);
+  if (!Number.isFinite(u) || !Number.isFinite(l) || l <= 0) return null;
+  return Math.round((u / l) * 1000) / 10;
 }
 
 // 日序列的 category：产品标签优先（对齐 Spending 浮层），否则按模型名归类。
@@ -330,12 +339,16 @@ function buildSnapshot({ summary, period, hardLimit, dailyPayloads, window, sour
   const grokBotSpend = dollarsFromCents(summary.grokCents);
   const cursorSpend = dollarsFromCents(summary.cursorCents);
   const spendLimit = extractSpendLimit(period, hardLimit, dailyPayloads);
+  const totalSpend = Math.round((grokBotSpend + cursorSpend) * 100) / 100;
+  const percent = usedPercent(totalSpend, spendLimit);
   const spend = { grokBotSpend, cursorSpend, spendLimit };
   return {
     ok: true,
     grokBotSpend,
     cursorSpend,
+    totalSpend,
     spendLimit,
+    percent,
     text: formatSpendText(spend),
     asOf: new Date().toISOString(),
     period: {
@@ -511,8 +524,21 @@ function clearSpendCache() {
   inflightKey = null;
 }
 
+async function resolveSpendToken(opts) {
+  if (opts.token !== undefined) return String(opts.token).trim();
+  try {
+    const secrets = await getSecrets();
+    return String(secrets.cursorSessionToken || '').trim();
+  } catch (err) {
+    if (err instanceof SecretStoreError) {
+      throw new CursorSpendError('本机密钥无法读取', { status: 503, code: 'secrets_unreadable' });
+    }
+    throw new CursorSpendError('本机密钥无法读取', { status: 503, code: 'secrets_unreadable' });
+  }
+}
+
 async function getCursorSpend(opts = {}) {
-  const token = opts.token !== undefined ? String(opts.token).trim() : readCursorSessionToken();
+  const token = await resolveSpendToken(opts);
   if (!token) {
     throw new CursorSpendError('未配置 CURSOR_SESSION_TOKEN', { status: 503, code: 'missing_token' });
   }
@@ -571,6 +597,7 @@ module.exports = {
   periodWindow,
   formatUsd,
   formatSpendText,
+  usedPercent,
   buildSnapshot,
   dollarsFromCents,
   eventCents,
