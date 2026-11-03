@@ -7,7 +7,7 @@
 - **中文只读看板**：按字段驱动展示多仓 GitHub Issue
 - **多仓**：通过 `repos.yaml` 配置若干仓库
 - **工作流标签**：按 `wf:*` label 过滤 Issue，自动刷新
-- **只读**：本仓不做 Issue 写回、不替代产品仓；改码经 DSH 派全栈
+- **只读**：本仓不做 Issue 写回、不替代产品仓；开发默认本机 Claude Code（cc-switch→shokzai），CloudAgent 仅故障/隔离备用，DSH 仅明示时用
 - **原生桌面壳**：`desktop-win/`（WPF）贴边窄条展示板，消费 `Node /api/board`
 
 ## 架构
@@ -200,9 +200,10 @@ dotnet run --project desktop-win
 
 ## 开发约定
 
-1. 代码开发默认走 **DSH**（先常驻「了解仓库」父会话，再 `forkFrom` 开任务）
-2. 本仓须在 dsh-mcp **白名单**内
-3. **不做** push/开 PR（由人审后处理）；DSH 只本地分支提交
+1. 开发执行面默认 **本机 Claude Code**（cc-switch→shokzai）
+2. **CloudAgent** 仅故障 / 隔离备用（本机不可用时才考虑）
+3. **DSH** 仅明示时使用（默认不走 DSH）
+4. 开发中：改完开 **PR**（一 Issue 一 PR、双向关联），自测写回 Issue，过 `wf:review`
 
 ## 环境变量
 
