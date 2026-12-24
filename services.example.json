@@ -1,0 +1,26 @@
+[
+  {
+    "key": "pg17",
+    "name": "PostgreSQL 17",
+    "description": "Local PostgreSQL 17 instance",
+    "group": "infra",
+    "port": 5432,
+    "dir": "D:\\AI",
+    "cmd": "D:\\AI\\postgresql17\\pgsql\\bin\\postgres.exe -D D:\\AI\\pgdata",
+    "stopCmd": "D:\\AI\\postgresql17\\pgsql\\bin\\pg_ctl.exe stop -D D:\\AI\\pgdata -m fast",
+    "deps": []
+  },
+  {
+    "key": "sample-web",
+    "name": "Sample Web App",
+    "description": "Example Node service with env and deps",
+    "group": "apps",
+    "port": 3005,
+    "dir": "D:\\path\\to\\sample-web",
+    "cmd": "npm.cmd run dev",
+    "env": {
+      "PORT": "3005"
+    },
+    "deps": ["pg17"]
+  }
+]

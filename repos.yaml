@@ -63,8 +63,19 @@ repos:
     owner: Eris-ZZX
     repo: workflow-board
     # 本机 path（与其它仓一致，供 DSH / 本地脚本）
-    path: "D:\\Users\\vox1814\\Desktop\\AIspace\\workbench\\workflow-board"
+    path: "D:\\Users\\vox1814\\Desktop\\AIspace\\4.mini-app\\workflow-board"
     # GitHub: https://github.com/Eris-ZZX/workflow-board
+    labels:
+      - wf:backlog
+      - wf:doing
+      - wf:review
+      - wf:done
+      - wf:blocked
+
+  - id: drawing-reliability-matcher
+    name: drawing-reliability-matcher
+    owner: Eris-ZZX
+    repo: drawing-reliability-matcher
     labels:
       - wf:backlog
       - wf:doing
