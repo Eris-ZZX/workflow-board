@@ -23,8 +23,18 @@ public sealed class ServiceRuntime
     public string LastError => _config.LastError;
     public ProcessManager Processes => _processes;
     public IPortTable Ports => _ports;
+    public string RootDir => _rootDir;
+    public string ConfigPath => _configPath;
 
     public List<ServiceDef> Load() => _config.Load(_configPath);
+
+    public ServiceDef? Find(string keyOrName)
+    {
+        if (string.IsNullOrWhiteSpace(keyOrName)) return null;
+        var defs = Load();
+        return defs.FirstOrDefault(d => string.Equals(d.Key, keyOrName, StringComparison.OrdinalIgnoreCase))
+            ?? defs.FirstOrDefault(d => string.Equals(d.Name, keyOrName, StringComparison.OrdinalIgnoreCase));
+    }
 
     public List<ServiceDef> StartOrder(IReadOnlyList<ServiceDef> defs)
     {
@@ -126,6 +136,32 @@ public sealed class ServiceRuntime
             if (_processes.Start(svc, _rootDir) > 0) started++;
         }
         return started;
+    }
+
+    public int RestartWithDeps(string key, int timeoutSec = 30)
+    {
+        var target = Find(key);
+        if (target is null) return 0;
+        _processes.Stop(target, _rootDir);
+        _marks.Clear(_rootDir, target.Key);
+        return StartWithDeps(target.Key, timeoutSec);
+    }
+
+    public int StartAll(int timeoutSec = 30)
+    {
+        var started = 0;
+        foreach (var svc in StartOrder(Load()))
+            started += StartWithDeps(svc.Key, timeoutSec);
+        return started;
+    }
+
+    public void StopAll()
+    {
+        foreach (var svc in StopOrder(Load()))
+        {
+            _processes.Stop(svc, _rootDir);
+            _marks.Clear(_rootDir, svc.Key);
+        }
     }
 
     public void StopWithDependents(string key)

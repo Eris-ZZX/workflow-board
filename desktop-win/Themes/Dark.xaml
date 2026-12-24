@@ -356,6 +356,13 @@
     </Style>
 
     <!-- 深色输入框（搜索） -->
+    <Style TargetType="ComboBox">
+        <Setter Property="Background" Value="{StaticResource CardBg}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        <Setter Property="BorderBrush" Value="{StaticResource CardStroke}" />
+        <Setter Property="Padding" Value="6,4" />
+    </Style>
+
     <Style TargetType="TextBox">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />

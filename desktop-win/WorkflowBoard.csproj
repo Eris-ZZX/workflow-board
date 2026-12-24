@@ -11,12 +11,17 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>WorkflowBoard</RootNamespace>
     <AssemblyName>WorkflowBoard</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Core\WorkflowBoard.Core.csproj" />
   </ItemGroup>
 
 </Project>

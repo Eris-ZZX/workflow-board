@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using WorkflowBoard.Core.Board;
 
 namespace WorkflowBoard;
 
@@ -18,10 +19,10 @@ public partial class RepoPickerWindow : Window
     private bool _saved;
     private string _summary = "";
 
-    public RepoPickerWindow(BoardClient client, Func<Task> reloadBoard)
+    public RepoPickerWindow(BoardService board, Func<Task> reloadBoard)
     {
         InitializeComponent();
-        _vm = new RepoPickerViewModel(client, reloadBoard);
+        _vm = new RepoPickerViewModel(board, reloadBoard);
         DataContext = _vm;
 
         Loaded += async (_, _) =>
