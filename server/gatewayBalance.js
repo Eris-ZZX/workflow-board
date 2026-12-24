@@ -92,11 +92,23 @@ async function requestOnce(url, method, entry, fetchImpl) {
 async function fetchKeyInfo(entry, ctx) {
   const url = `${ctx.origin}/key/info`;
   let res;
-  try {
-    res = await requestOnce(url, 'GET', entry, ctx.fetchImpl);
-    if (res && res.status === 405) res = await requestOnce(url, 'POST', entry, ctx.fetchImpl);
-  } catch {
-    return failItem(entry, '网关暂时不可用', 'upstream_error');
+  // 网关偶发 5xx / 连接重置很常见；先重试一次再判定失败，别让一个圆环黑 10 分钟。
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      res = await requestOnce(url, 'GET', entry, ctx.fetchImpl);
+      if (res && res.status === 405) res = await requestOnce(url, 'POST', entry, ctx.fetchImpl);
+      if (res && res.status >= 500 && attempt === 0) {
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((r) => setTimeout(r, 200));
+        continue;
+      }
+      break;
+    } catch {
+      if (attempt === 1) return failItem(entry, '网关暂时不可用', 'upstream_error');
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((r) => setTimeout(r, 200));
+    }
   }
   if (!res) return failItem(entry, '网关暂时不可用', 'upstream_error');
   if (res.status >= 300 && res.status < 400) return failItem(entry, '网关密钥无效', 'invalid_key');
@@ -147,11 +159,16 @@ function applyNames(snapshot, keys) {
 }
 
 let cache = null;
+let lastGood = null;
 let inflight = null;
 let inflightKey = null;
 
+// 「整段网关都失败」只缓存一小段，避免一次抖动把圆环黑 10 分钟。
+const ERROR_TTL_MS = 60 * 1000;
+
 function clearGatewayCache() {
   cache = null;
+  lastGood = null;
   inflight = null;
   inflightKey = null;
 }
@@ -200,15 +217,24 @@ async function getGatewayBalances(opts = {}) {
   const key = fingerprint(keys);
   const now = opts.now ? opts.now() : Date.now();
   const ttl = opts.ttlMs !== undefined ? opts.ttlMs : cacheTtlMs();
-  if (!opts.force && cache && cache.key === key && now - cache.at < ttl) {
+  if (!opts.force && cache && cache.key === key && now - cache.at < (cache.ttlMs || ttl)) {
     return scrubSecrets({ ...applyNames(cache.value, keys), cached: true }, secretValues);
   }
   if (!opts.force && inflight && inflightKey === key) return inflight;
 
   const run = loadFresh(keys, opts)
     .then((value) => {
+      // 全部 key 都失败（网关整体抖动）时，不要把这个空结果当成功缓存 10 分钟：
+      // 用短 TTL + 上一次成功值回退，避免圆环集体变 “—”。
+      const allFailed = value.items.length > 0 && value.items.every((i) => !i.ok);
+      if (allFailed && lastGood && lastGood.key === key) {
+        const stale = scrubSecrets({ ...applyNames(lastGood.value, keys), cached: true, stale: true }, secretValues);
+        cache = { key, at: Date.now(), value: stale, ttlMs: ERROR_TTL_MS };
+        return stale;
+      }
       const clean = scrubSecrets(value, secretValues);
-      cache = { key, at: Date.now(), value: clean };
+      cache = { key, at: Date.now(), value: clean, ttlMs: allFailed ? ERROR_TTL_MS : ttl };
+      if (!allFailed) lastGood = { key, value: clean };
       return scrubSecrets({ ...clean, cached: false }, secretValues);
     })
     .finally(() => {

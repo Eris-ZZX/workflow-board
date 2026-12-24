@@ -331,6 +331,11 @@ test('getCursorSpend: period 起止相同 → 用 billing-cycle；限额用 effe
 test('getCursorSpend: 缺 token / 格式无效 / 401', async () => {
   clearSpendCache();
   const prev = process.env.CURSOR_SESSION_TOKEN;
+  // 本机若真有 DPAPI 密钥文件，getSecrets() 会读出来，这个用例就测不到「缺 token」。
+  // 指到一个不存在的路径，让用例不依赖跑测试这台机器。
+  const prevSecretsPath = process.env.WORKFLOW_BOARD_SECRETS_PATH;
+  process.env.WORKFLOW_BOARD_SECRETS_PATH = require('node:path').join(os.tmpdir(), 'wb-no-such-secrets.json');
+  require('../server/secrets').clearSecretCache();
   delete process.env.CURSOR_SESSION_TOKEN;
   await assert.rejects(() => getCursorSpend({ ttlMs: 0 }), (err) => {
     assert.ok(err instanceof CursorSpendError);
@@ -361,6 +366,57 @@ test('getCursorSpend: 缺 token / 格式无效 / 401', async () => {
   });
   if (prev === undefined) delete process.env.CURSOR_SESSION_TOKEN;
   else process.env.CURSOR_SESSION_TOKEN = prev;
+  if (prevSecretsPath === undefined) delete process.env.WORKFLOW_BOARD_SECRETS_PATH;
+  else process.env.WORKFLOW_BOARD_SECRETS_PATH = prevSecretsPath;
+  require('../server/secrets').clearSecretCache();
+  clearSpendCache();
+});
+
+test('getCursorSpend: 上游瞬时失败时回退上一次成功值，且不缓存失败 10 分钟', async () => {
+  clearSpendCache();
+  let mode = 'ok';
+  const state = { calls: 0, cookies: [], origins: [], mode: 'ok', leak: OTHER_TOKEN };
+  const base = installFetch(state);
+  const fetchImpl = async (url, init) => {
+    if (mode === 'down') return jsonResponse(500, { error: 'boom' });
+    return base(url, init);
+  };
+  const opts = { token: OTHER_TOKEN, ttlMs: 0, fetchImpl, origin: 'http://dashboard.test' };
+
+  const first = await getCursorSpend(opts);
+  assert.equal(first.ok, true);
+  assert.equal(first.text, 'Bot $34 · Cursor $73 · 限 $601');
+
+  // 上游闪断：不该把圆环清空，而是拿上一次成功值顶上并标 stale。
+  mode = 'down';
+  const fallback = await getCursorSpend({ ...opts, ttlMs: 0 });
+  assert.equal(fallback.ok, true, '瞬时失败应回退到上次成功值');
+  assert.equal(fallback.stale, true);
+  assert.equal(fallback.text, first.text);
+
+  // 回退值只缓存 60 秒（而不是 10 分钟），过后会重新打上游。
+  const cachedFallback = await getCursorSpend({ ...opts, ttlMs: 600_000 });
+  assert.equal(cachedFallback.cached, true);
+  clearSpendCache();
+});
+
+test('getCursorSpend: 会话失效不拿旧数据糊弄，照实报错', async () => {
+  clearSpendCache();
+  let mode = 'ok';
+  const state = { calls: 0, cookies: [], origins: [], mode: 'ok', leak: OTHER_TOKEN };
+  const base = installFetch(state);
+  const fetchImpl = async (url, init) => {
+    if (mode === 'unauthorized') return jsonResponse(401, { error: 'not_authenticated' });
+    return base(url, init);
+  };
+  const opts = { token: OTHER_TOKEN, ttlMs: 0, fetchImpl, origin: 'http://dashboard.test' };
+  await getCursorSpend(opts);
+
+  mode = 'unauthorized';
+  await assert.rejects(() => getCursorSpend(opts), (err) => {
+    assert.equal(err.code, 'session_expired', '会话真失效时必须报错，不能被旧数字盖住');
+    return true;
+  });
   clearSpendCache();
 });
 
@@ -535,6 +591,8 @@ after(async () => {
   }
   await new Promise((resolve) => (boardServer && boardServer.listening ? boardServer.close(resolve) : resolve()));
   await new Promise((resolve) => (upstreamServer.listening ? upstreamServer.close(resolve) : resolve()));
+  // 这个 stub 起在 listen(0) 的独立端口上；不关掉会一直挂住事件循环，让 npm test 跑完不退出。
+  await stubGithub.close();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 

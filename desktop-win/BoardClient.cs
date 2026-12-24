@@ -23,7 +23,10 @@ public sealed class BoardClient : IDisposable
         _http = new HttpClient
         {
             BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/"),
-            Timeout = TimeSpan.FromSeconds(20),
+            // 服务端冷路径要现解 DPAPI（实测 1.5–10s）再打上游 Dashboard（再 1–5s），
+            // 20s 太紧会让「慢」直接显示成「拉不到」。放宽到 45s；
+            // 真的挂了由 LoadBoardAsync 的三路全失败自愈逻辑兜底。
+            Timeout = TimeSpan.FromSeconds(45),
         };
     }
 

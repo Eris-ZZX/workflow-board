@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -33,6 +34,8 @@ public partial class MainWindow : Window
     private TrayIcon? _tray;
     private SecretsWindow? _secrets;
     private bool _exitRequested;
+    private bool _reviving;
+    private bool _loading;
     private bool _docked;
     private bool _dockedRight = true;
 
@@ -47,7 +50,6 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _vm;
         _client = new BoardClient(BoardClient.DefaultBaseUrl);
-
         // 首次启动贴在右侧边缘；之后位置完全由用户拖动决定。
         _docked = true;
         _dockedRight = true;
@@ -61,7 +63,13 @@ public partial class MainWindow : Window
         ApplyLayout();
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _timer.Tick += async (_, _) => await LoadBoardAsync();
+        _timer.Tick += async (_, _) =>
+        {
+            // 冷启动时一次拉取（DPAPI 解密 + Dashboard）可能超过 5 秒；
+            // 不加这道闸，每 5 秒就叠一层请求，越叠越慢。
+            if (_loading) return;
+            await LoadBoardAsync();
+        };
         _timer.Start();
 
         Loaded += async (_, _) =>
@@ -221,23 +229,69 @@ public partial class MainWindow : Window
 
     private async Task LoadBoardAsync()
     {
-        // 花费与看板并行：花费失败不得改写看板同步态，也不得拖垮列数据。
-        var boardTask = LoadBoardCoreAsync();
-        var spendTask = LoadSpendCoreAsync();
-        var gatewayTask = LoadGatewayCoreAsync();
-        await Task.WhenAll(boardTask, spendTask, gatewayTask);
+        if (_loading) return;
+        _loading = true;
+        try
+        {
+            // 花费与看板并行：花费失败不得改写看板同步态，也不得拖垮列数据。
+            var boardTask = LoadBoardCoreAsync();
+            var spendTask = LoadSpendCoreAsync();
+            var gatewayTask = LoadGatewayCoreAsync();
+            var results = await Task.WhenAll(boardTask, spendTask, gatewayTask);
+
+            // 三路全失败 ≈ 本机服务已经没了（node 崩溃 / 机器休眠后进程退出）。
+            // 之前只在启动时 EnsureServer 一次，服务一死就一直对着空端口轮询，
+            // 两个圆环就永久停在 “—”。这里自愈：重新探测并拉起服务。
+            if (results.Any(ok => ok)) return;
+            if (_reviving || _cts.IsCancellationRequested) return;
+
+            _reviving = true;
+            try
+            {
+                await EnsureServerAsync();
+                if (await ServerProbe.IsHealthyAsync(_client.Http, TimeSpan.FromSeconds(2), _cts.Token)
+                    .ConfigureAwait(true))
+                {
+                    // 服务刚回来，立刻补一次全量，不用再等 5 秒（此时 _loading 仍是 true，
+                    // 所以直接调 Core 版本，避免被重入闸挡掉）。
+                    await Task.WhenAll(
+                        LoadBoardCoreAsync(),
+                        LoadSpendCoreAsync(),
+                        LoadGatewayCoreAsync());
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // 关闭中。
+            }
+            catch (Exception)
+            {
+                // 拉起失败：保持当前失败展示，下一轮继续尝试。
+            }
+            finally
+            {
+                _reviving = false;
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
-    private async Task LoadBoardCoreAsync()
+    /// <summary>返回本次是否成功（供 <see cref="LoadBoardAsync"/> 判断服务是否还活着）。</summary>
+    private async Task<bool> LoadBoardCoreAsync()
     {
         try
         {
             var board = await _client.GetBoardAsync(_cts.Token);
             _vm.ApplyBoard(board);
+            return true;
         }
         catch (OperationCanceledException)
         {
             // 窗口关闭中，忽略。
+            return true;
         }
         catch (BoardFetchException ex)
         {
@@ -245,45 +299,53 @@ public partial class MainWindow : Window
             _vm.ApplyFailure(ex.InnerException is null
                 ? ex.Message
                 : ex.Message + "（" + ex.InnerException.Message + "）");
+            return false;
         }
         catch (Exception ex)
         {
             _vm.ApplyFailure(ex.Message);
+            return false;
         }
     }
 
-    private async Task LoadSpendCoreAsync()
+    private async Task<bool> LoadSpendCoreAsync()
     {
         try
         {
             var spend = await _client.GetSpendAsync(_cts.Token);
             _vm.ApplySpend(spend);
+            return spend is { Ok: true };
         }
         catch (OperationCanceledException)
         {
             // 窗口关闭中，忽略。
+            return true;
         }
         catch (Exception)
         {
             // 花费这一路单独降级，不调用 ApplyFailure，避免把看板标成拉取失败或反过来冒充已同步。
             _vm.ApplySpendFailure("花费拉取失败");
+            return false;
         }
     }
 
-    private async Task LoadGatewayCoreAsync()
+    private async Task<bool> LoadGatewayCoreAsync()
     {
         try
         {
             var balances = await _client.GetGatewayBalancesAsync(_cts.Token);
             _vm.ApplyGateway(balances);
+            return balances is { Ok: true };
         }
         catch (OperationCanceledException)
         {
             // 窗口关闭中，忽略。
+            return true;
         }
         catch (Exception)
         {
             _vm.ApplyGateway(new GatewayBalances { Ok = false, Error = "网关余额拉取失败" });
+            return false;
         }
     }
 

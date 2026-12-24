@@ -119,6 +119,37 @@ test('没有文件时用环境变量，非 Windows 不把明文写到磁盘', as
   clearSecretCache();
 });
 
+test('DPAPI 读瞬时失败时回退上一次成功值，不让花费和网关一起变空', async () => {
+  const file = path.join(dir, 'flaky.json');
+  clearSecretCache();
+  await writeSecrets({
+    cursorSessionToken: 'flaky-token',
+    gatewayKeys: [{ id: 'g', name: '主号', key: 'sk-flaky' }],
+  }, { filePath: file, protect: identity });
+
+  const first = await getSecrets({ filePath: file, force: true, unprotect: identity });
+  assert.equal(first.cursorSessionToken, 'flaky-token');
+
+  // 模拟 DPAPI / PowerShell 偶发失败。
+  const boom = () => { throw new Error('dpapi glitch'); };
+  const fallback = await getSecrets({ filePath: file, force: true, unprotect: boom });
+  assert.equal(fallback.cursorSessionToken, 'flaky-token', '应回退到内存里的上一次成功值');
+  assert.equal(fallback.gatewayKeys[0].key, 'sk-flaky');
+  assert.equal(fallback.stale, true);
+
+  clearSecretCache();
+  setSecretHooks(null);
+  // 冷启动且没有缓存时，失败必须如实报错（不能假装读到了）。
+  await assert.rejects(
+    () => getSecrets({ filePath: file, force: true, unprotect: boom }),
+    (err) => {
+      assert.ok(err instanceof SecretStoreError);
+      return true;
+    },
+  );
+  clearSecretCache();
+});
+
 test('显式迁移会写成 DPAPI 包装而不是明文', async () => {
   const file = path.join(dir, 'migrated.json');
   const prevToken = process.env.CURSOR_SESSION_TOKEN;

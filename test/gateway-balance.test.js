@@ -123,6 +123,36 @@ test('getGatewayBalances: 没有 key 不打上游', async () => {
   assert.equal(hits, 0);
 });
 
+test('getGatewayBalances: 网关整体抖动时回退上次成功值，不把圆环清空', async () => {
+  clearGatewayCache();
+  let down = false;
+  const fetchImpl = async (url, init) => {
+    if (down) return { status: 500, ok: false, async text() { return '{"error":"boom"}'; } };
+    assert.equal(init.headers['x-api-key'], KEY_A);
+    return {
+      status: 200,
+      ok: true,
+      async text() { return JSON.stringify({ info: { spend: 20, max_budget: 100 } }); },
+    };
+  };
+  const keys = [{ id: 'a', name: '主号', key: KEY_A }];
+
+  const first = await getGatewayBalances({ keys, ttlMs: 0, origin: 'http://gateway.test', fetchImpl });
+  assert.equal(first.items[0].ok, true);
+  assert.equal(first.items[0].remaining, 80);
+
+  // 上游整体 5xx：这一轮应该拿上次的余额顶上，而不是全 null。
+  down = true;
+  const fallback = await getGatewayBalances({ keys, ttlMs: 0, origin: 'http://gateway.test', fetchImpl });
+  assert.equal(fallback.items[0].ok, true, '瞬时故障回退上次成功值');
+  assert.equal(fallback.items[0].remaining, 80);
+
+  // 回退结果只缓存 60 秒，过后要重新打上游（而不是锁 10 分钟）。
+  const cached = await getGatewayBalances({ keys, ttlMs: 600_000, origin: 'http://gateway.test', fetchImpl });
+  assert.equal(cached.cached, true);
+  clearGatewayCache();
+});
+
 describe('GET /api/gateway/balances', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-gw-'));
   const file = path.join(dir, 'secrets.json');

@@ -515,14 +515,23 @@ async function loadFresh(token, opts) {
 }
 
 let cache = null;
+let lastGood = null;
 let inflight = null;
 let inflightKey = null;
 
+// 失败只缓存一小段：够挡住壳的 5 秒轮询，又不至于一次抖动/超时把用量黑掉 10 分钟。
+const ERROR_TTL_MS = 60 * 1000;
+
 function clearSpendCache() {
   cache = null;
+  lastGood = null;
   inflight = null;
   inflightKey = null;
 }
+
+// 上游瞬时故障：值得用上一次成功值顶上、并很快重试。
+// session_expired 不算——会话真的失效时必须如实报错，不能被旧数字盖住。
+const TRANSIENT_CODES = new Set(['upstream_error', 'timeout']);
 
 async function resolveSpendToken(opts) {
   if (opts.token !== undefined) return String(opts.token).trim();
@@ -549,7 +558,7 @@ async function getCursorSpend(opts = {}) {
   const key = tokenKey(token);
   const now = opts.now ? opts.now() : Date.now();
   const ttl = opts.ttlMs !== undefined ? opts.ttlMs : cacheTtlMs();
-  if (!opts.force && cache && cache.key === key && now - cache.at < ttl) {
+  if (!opts.force && cache && cache.key === key && now - cache.at < (cache.ttlMs || ttl)) {
     if (cache.error) throw cache.error;
     return scrubSecrets({ ...cache.value, cached: true }, token);
   }
@@ -559,13 +568,23 @@ async function getCursorSpend(opts = {}) {
     .then((value) => {
       const clean = scrubSecrets(value, token);
       cache = { key, at: Date.now(), value: clean };
+      lastGood = { key, value: clean };
       return scrubSecrets({ ...clean, cached: false }, token);
     })
     .catch((err) => {
+      const transient = err instanceof CursorSpendError && TRANSIENT_CODES.has(err.code);
+      const canFallback = transient && lastGood && lastGood.key === key;
+      // 上游闪断时用上一次成功值顶上（明确标 stale），别让圆环凭空变空。
+      // 缓存这个 stale 值一小段：期间轮询照常显示旧数字，60 秒后再试上游。
+      if (canFallback) {
+        const stale = scrubSecrets({ ...lastGood.value, cached: true, stale: true }, token);
+        cache = { key, at: Date.now(), value: stale, ttlMs: ERROR_TTL_MS };
+        return stale;
+      }
       // 失败也缓存：壳每 5 秒轮询，避免会话失效时每轮都打 Dashboard。
       // 缺 token 是本地配置问题，不占缓存（改环境变量并重启即生效）。
       if (err instanceof CursorSpendError && err.code !== 'missing_token' && err.code !== 'invalid_token') {
-        cache = { key, at: Date.now(), error: err };
+        cache = { key, at: Date.now(), error: err, ttlMs: ERROR_TTL_MS };
       }
       throw err;
     })

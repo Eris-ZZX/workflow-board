@@ -103,7 +103,11 @@ function publicMeta(secrets) {
   };
 }
 
-function runPowerShell(script, stdinText) {
+// 拉起 powershell.exe 做 DPAPI 是这里唯一的慢路径：冷启动 1.5–10s（杀软/首启更久）。
+// 超时必须明显大于实测抖动，否则一次慢启动就把花费与网关**一起**打成不可用。
+const DPAPI_TIMEOUT_MS = 30000;
+
+function runPowerShell(script, stdinText, { timeoutMs = DPAPI_TIMEOUT_MS } = {}) {
   return new Promise((resolve, reject) => {
     const encoded = Buffer.from(script, 'utf16le').toString('base64');
     const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], {
@@ -121,7 +125,7 @@ function runPowerShell(script, stdinText) {
     const timer = setTimeout(() => {
       try { child.kill(); } catch { /* 进程已经退出 */ }
       fail();
-    }, 15000);
+    }, timeoutMs);
     child.stdout.on('data', (chunk) => out.push(chunk));
     child.stderr.on('data', () => {});
     child.on('error', fail);
@@ -137,6 +141,36 @@ function runPowerShell(script, stdinText) {
     });
     child.stdin.end(stdinText);
   });
+}
+
+// DPAPI 解密的偶发失败（杀软拦截、powerhell 冷启动被杀、句柄抢锁）几乎总是瞬时的，
+// 重试一次就能成功。这里做有限重试，避免把瞬时抖动放大成「两个圆环都 —」。
+const DPAPI_ATTEMPTS = 3;
+
+// 同一份 blob 的并发解密合并成一次（health / spend / gateway 会同时来要密钥）。
+const dpapiInflight = new Map();
+
+function withDpapiRetry(cacheKey, run) {
+  if (cacheKey && dpapiInflight.has(cacheKey)) return dpapiInflight.get(cacheKey);
+  const attempt = async () => {
+    let lastErr;
+    for (let i = 0; i < DPAPI_ATTEMPTS; i += 1) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        return await run();
+      } catch (err) {
+        lastErr = err;
+        // eslint-disable-next-line no-await-in-loop
+        if (i < DPAPI_ATTEMPTS - 1) await new Promise((r) => setTimeout(r, 150 * (i + 1)));
+      }
+    }
+    throw lastErr;
+  };
+  const promise = attempt().finally(() => {
+    if (cacheKey && dpapiInflight.get(cacheKey) === promise) dpapiInflight.delete(cacheKey);
+  });
+  if (cacheKey) dpapiInflight.set(cacheKey, promise);
+  return promise;
 }
 
 const UNPROTECT_SCRIPT = `
@@ -160,13 +194,17 @@ $prot = [System.Security.Cryptography.ProtectedData]::Protect($bytes, $null, [Sy
 
 function dpapiUnprotect(blob) {
   if (process.platform !== 'win32') return Promise.reject(new SecretStoreError('本机密钥无法读取'));
-  return runPowerShell(UNPROTECT_SCRIPT, Buffer.isBuffer(blob) ? blob.toString('base64') : String(blob));
+  const b64 = Buffer.isBuffer(blob) ? blob.toString('base64') : String(blob);
+  return withDpapiRetry(`unprotect:${crypto.createHash('sha256').update(b64).digest('hex')}`,
+    () => runPowerShell(UNPROTECT_SCRIPT, b64));
 }
 
 function dpapiProtect(plain) {
   if (process.platform !== 'win32') return Promise.reject(new SecretStoreError('本机密钥无法写入'));
   const text = Buffer.isBuffer(plain) ? plain.toString('utf8') : String(plain);
-  return runPowerShell(PROTECT_SCRIPT, text).then((buf) => Buffer.from(String(buf).trim(), 'base64'));
+  // 写路径不合并（每次内容不同），但同样重试，避免保存密钥时偶发失败。
+  return withDpapiRetry(null,
+    () => runPowerShell(PROTECT_SCRIPT, text).then((buf) => Buffer.from(String(buf).trim(), 'base64')));
 }
 
 async function readSecretsFile(file, opts) {
@@ -276,6 +314,11 @@ async function getSecrets(opts = {}) {
   const promise = readSecretsFile(file, opts).then((value) => {
     memory = { path: file, mtimeMs: st.mtimeMs, value };
     return value;
+  }).catch((err) => {
+    // 上一次成功读到的值仍然有效（明文只在内存里，文件没变就还是那把 key）。
+    // DPAPI / PowerShell 的瞬时抖动不该让花费和网关同时变成不可用。
+    if (memory && memory.path === file && memory.value) return { ...memory.value, stale: true };
+    throw err;
   });
   inflight = { path: file, mtimeMs: st.mtimeMs, promise };
   try {
