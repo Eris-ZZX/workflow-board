@@ -9,7 +9,7 @@ namespace WorkflowBoard.Core.Board;
 public static class ReposYamlStore
 {
     public static readonly string[] DefaultWfLabels =
-        ["wf:backlog", "wf:doing", "wf:review", "wf:done", "wf:blocked"];
+        ["wf:backlog", "wf:doing", "wf:review", "wf:reviewed", "wf:blocked", "wf:done"];
 
     static readonly Regex TopKey = new(@"^([A-Za-z_][A-Za-z0-9_]*):(.*)$", RegexOptions.Compiled);
     static readonly Regex EntryStart = new(@"^( {2,4})- ", RegexOptions.Compiled);

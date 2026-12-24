@@ -101,7 +101,7 @@ pc.bat restart <key或name>
 - `N` 默认 **14**；优先级 `环境变量 DONE_CLOSED_DAYS` > `repos.yaml` 顶层 `doneClosedDays` > 14；非正整数 / 缺失一律回落 14
 - 去重：按 `id`（`<repo>#<number>`）同一 issue 只留一条，open 优先
 - 排序：`done` 列内仍按 `updatedAt` 倒序
-- 其它列（`wf:backlog` / `wf:doing` / `wf:review` / `wf:blocked`）**始终只收 open**
+- 其它列（`wf:backlog` / `wf:doing` / `wf:review` / `wf:reviewed` / `wf:blocked`）**始终只收 open**
 - 未挂 `wf:done` 的 closed issue 不会被拉取，也不会进入任何列
 - closed 侧拉取失败（限流 / 权限）只降级这一补充块，open 数据照常上板
 
@@ -113,11 +113,12 @@ pc.bat restart <key或name>
 
 | label | 列 | 含义 |
 |-------|----|------|
-| `wf:backlog` | 待办 | 未开始 |
-| `wf:doing` | 进行中 | 进行中 |
-| `wf:review` | 评审中 | 等待验收 / 合并 |
-| `wf:done` | 已完成 | 待观察 / 归档 |
+| `wf:backlog` | 待开工 | 未开始 |
+| `wf:doing` | 开发中 | 开发进行中 |
+| `wf:review` | 待审查 | 等待代码审查 |
+| `wf:reviewed` | 待验收 | 审查通过，待产品验收合入 |
 | `wf:blocked` | 阻塞 | 有外部依赖 |
+| `wf:done` | 已完成 | 待观察 / 归档 |
 
 若一个 issue 挂了多个 `wf:*`（违反约定），看板按 `repos.yaml` 的 `columns` 顺序取第一个命中的列。无 `wf:*` 的 open issue 不进入看板。
 
@@ -152,9 +153,9 @@ pc.bat restart <key或name>
 
 ## 桌面壳行为
 
-- **单一托盘**：打开主窗口、显示/隐藏贴边条、贴左/贴右、立即刷新、配置跟踪仓、密钥配置、开机自启、退出
-- **贴边状态条**：常驻左/右边缘，无任务栏图标；可拖拽，距左右边缘 ≤12px 自动吸附。展示五列计数与服务运行概览（如 `3/10`）。点击打开合并主窗口
-- **合并主窗口**：Material 3 浅色主题。顶栏含 Cursor 花费圆环、网关余额、`stale` 提示、服务概览、刷新、跟踪仓与密钥配置。Tab 切换工作流五列看板与端口服务三栏面板
+- **单一托盘**：打开主窗口、显示/隐藏贴边条、贴左/贴右、立即刷新、切换浅色/深色主题、配置跟踪仓、密钥配置、开机自启、退出
+- **贴边状态条**：40px 窄条，常驻左/右边缘，无任务栏图标；可拖拽，距左右边缘 ≤12px 自动吸附。上半部六态计数轨道，下半部花费圆环。点击某一状态打开主窗口并选中对应列
+- **合并主窗口**：1020×560，浅色 / 深色玻璃可实时切换并写入 `%LocalAppData%\WorkflowBoard\ui-settings.json`。顶栏为分段 Tab、同步状态、微型花费与细线图标。工作流看板为左侧六态轨道 + 右侧卡片列表；端口服务保持三栏面板
 - 密钥写入 `%LocalAppData%\WorkflowBoard\secrets.json`（DPAPI）
 - 开机自启写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WorkflowBoard`
 
@@ -162,11 +163,12 @@ pc.bat restart <key或name>
 
 | 状态 | 标签 | 颜色 |
 |------|------|------|
-| backlog | 待办 | 蓝 `#4C8DFF` |
-| doing | 进行中 | 琥珀 `#F0A93B` |
-| review | 评审中 | 紫 `#A78BFA` |
-| done | 已完成 | 青绿 `#2FC7A4` |
-| blocked | 阻塞 | 珊瑚 `#F2685E` |
+| backlog | 待开工 | `#8E929F` |
+| doing | 开发中 | `#3B82F6` |
+| review | 待审查 | `#F59E0B` |
+| reviewed | 待验收 | `#8B5CF6` |
+| blocked | 阻塞 | `#EF4444` |
+| done | 已完成 | `#10B981` |
 
 ## 目录
 

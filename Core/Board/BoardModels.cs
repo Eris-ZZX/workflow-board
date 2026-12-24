@@ -133,9 +133,37 @@ public sealed class GitHubIssueRaw
 public static class BoardConstants
 {
     public static readonly string[] WorkflowLabels =
-        ["wf:backlog", "wf:doing", "wf:review", "wf:done", "wf:blocked"];
+        ["wf:backlog", "wf:doing", "wf:review", "wf:reviewed", "wf:blocked", "wf:done"];
 
     public const string DoneLabel = "wf:done";
+    public const string ReviewedLabel = "wf:reviewed";
+    public const string ReviewLabel = "wf:review";
+
+    public static readonly ColumnConfig[] DefaultColumns =
+    [
+        new() { Key = "backlog", Title = "待开工", Label = "wf:backlog" },
+        new() { Key = "doing", Title = "开发中", Label = "wf:doing" },
+        new() { Key = "review", Title = "待审查", Label = "wf:review" },
+        new() { Key = "reviewed", Title = "待验收", Label = "wf:reviewed" },
+        new() { Key = "blocked", Title = "阻塞", Label = "wf:blocked" },
+        new() { Key = "done", Title = "已完成", Label = "wf:done" },
+    ];
+
+    /// <summary>
+    /// Exact wf:* match. <c>wf:reviewed</c> is never treated as <c>wf:review</c>.
+    /// When several wf labels are present, the first hit in <see cref="WorkflowLabels"/> wins.
+    /// </summary>
+    public static string? ResolveWorkflowLabel(IEnumerable<string>? labels)
+    {
+        if (labels is null) return null;
+        var set = new HashSet<string>(labels.Where(l => !string.IsNullOrEmpty(l)), StringComparer.Ordinal);
+        foreach (var label in WorkflowLabels)
+        {
+            if (set.Contains(label)) return label;
+        }
+        return null;
+    }
+
     public const int DefaultDoneClosedDays = 14;
     public const int BoardCacheTtlMs = 30_000;
     public const int RepoListTtlMs = 60_000;

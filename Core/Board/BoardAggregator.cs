@@ -5,7 +5,7 @@ public static class BoardAggregator
     public static BoardIssue NormalizeIssue(RepoConfig repoCfg, GitHubIssueRaw issue)
     {
         var labels = issue.Labels.Where(l => !string.IsNullOrEmpty(l)).ToList();
-        var wf = BoardConstants.WorkflowLabels.FirstOrDefault(labels.Contains);
+        var wf = BoardConstants.ResolveWorkflowLabel(labels);
         var sections = MarkdownParser.ExtractSections(issue.Body);
         return new BoardIssue
         {

@@ -23,15 +23,6 @@ internal static class SpendRings
     internal const double Size = 26;
     const double Thickness = 3;
 
-    static readonly string[] Palette =
-    {
-        "#0B57D0",
-        "#0A3818",
-        "#452B00",
-        "#041E49",
-        "#8C1D18",
-    };
-
     internal static SpendRingVm CursorPlaceholder() =>
         Build("Cursor", null, false, "Cursor 总花费 / 限额", 0);
 
@@ -91,8 +82,8 @@ internal static class SpendRings
             Caption = caption,
             PercentText = CenterText(percent),
             ToolTipText = tip,
-            Stroke = BrushOf(failed || percent is >= 100 ? "#8C1D18" : percent is >= 80 ? "#452B00" : Palette[paletteIndex % Palette.Length]),
-            LabelBrush = BrushOf(danger ? "#8C1D18" : "#1B1B1F"),
+            Stroke = failed || percent is >= 100 ? ThemeBrushes.Danger : percent is >= 80 ? ThemeBrushes.Get("UiWarn") : ThemeBrushes.Get(paletteIndex == 0 ? "UiAccent" : "UiWfDone"),
+            LabelBrush = danger ? ThemeBrushes.Danger : ThemeBrushes.Text,
             Arc = ArcFor(percent),
         };
     }
@@ -154,10 +145,4 @@ internal static class SpendRings
         return frac == 0 ? $"{sign}${whole}" : $"{sign}${whole}.{frac:00}";
     }
 
-    static Brush BrushOf(string hex)
-    {
-        var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-        if (brush.CanFreeze) brush.Freeze();
-        return brush;
-    }
 }

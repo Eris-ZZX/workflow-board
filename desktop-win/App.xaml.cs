@@ -31,11 +31,13 @@ public partial class App : Application
             return;
         }
 
+        ThemeManager.Initialize();
         _host = new AppHost();
         _main = new MainWindow(_host, HideMainToTray, OpenRepos, OpenSecrets, RefreshAllAsync);
         _edge = new EdgeBarWindow(
             _main.ViewModel,
             OpenMainBoard,
+            OpenMainColumn,
             RefreshAllAsync,
             dockLeft: () => _edge?.DockToEdge(right: false),
             dockRight: () => _edge?.DockToEdge(right: true));
@@ -51,7 +53,9 @@ public partial class App : Application
             configureRepos: OpenRepos,
             configureSecrets: OpenSecrets,
             exit: ExitDesktop,
-            toggleAutoStart: ToggleAutoStart);
+            toggleAutoStart: ToggleAutoStart,
+            toggleTheme: () => ThemeManager.Toggle());
+        ThemeManager.Changed += () => _tray?.ApplyTheme();
         _tray.BindVisibilityLabel(() => _edge is { IsVisible: true } ? "隐藏贴边条" : "显示贴边条");
         _tray.SetDockState(true, _edge.DockedRight);
 
@@ -88,6 +92,13 @@ public partial class App : Application
     {
         if (_main is null) return;
         _main.ShowBoardTab();
+        ShowMain();
+    }
+
+    void OpenMainColumn(string columnKey)
+    {
+        if (_main is null) return;
+        _main.ShowBoardColumn(columnKey);
         ShowMain();
     }
 

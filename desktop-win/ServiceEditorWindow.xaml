@@ -5,8 +5,8 @@
         Width="820" Height="600"
         MinWidth="720" MinHeight="520"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource M3Surface}"
-        FontFamily="{StaticResource M3Font}" FontSize="13"
+        Background="{DynamicResource UiCanvas}"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         KeyDown="Window_KeyDown">
     <Grid Margin="20">
@@ -17,53 +17,53 @@
         </Grid.ColumnDefinitions>
         <DockPanel Grid.Column="0">
             <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                <Button Content="新增" Style="{StaticResource M3TonalButton}" Margin="0,0,0,8" Click="Add_Click" />
-                <Button Content="删除" Style="{StaticResource M3OutlinedButton}" Margin="0,0,0,8" Click="Delete_Click" />
-                <Button Content="导入 JSON…" Style="{StaticResource M3OutlinedButton}" Click="Import_Click" />
+                <Button Content="新增" Style="{StaticResource UiTonalButton}" Margin="0,0,0,8" Click="Add_Click" />
+                <Button Content="删除" Style="{StaticResource UiOutlinedButton}" Margin="0,0,0,8" Click="Delete_Click" />
+                <Button Content="导入 JSON…" Style="{StaticResource UiOutlinedButton}" Click="Import_Click" />
             </StackPanel>
             <Grid>
                 <ListBox x:Name="ServiceList" DisplayMemberPath="Name"
                          SelectionChanged="ServiceList_SelectionChanged" />
                 <TextBlock x:Name="EmptyListHint" Text="暂无服务" FontSize="13"
-                           Foreground="{StaticResource M3Outline}"
+                           Foreground="{DynamicResource UiTextFaint}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            IsHitTestVisible="False" Visibility="Collapsed" />
             </Grid>
         </DockPanel>
-        <Border Grid.Column="2" Background="{StaticResource M3Tonal}" CornerRadius="20" Padding="16">
+        <Border Grid.Column="2" Background="{DynamicResource UiTonal}" CornerRadius="20" Padding="16">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                    <Button Content="保存" Style="{StaticResource M3FilledButton}" Margin="0,0,8,0" Click="Save_Click" />
-                    <Button Content="关闭" Style="{StaticResource M3OutlinedButton}" Click="Close_Click" />
+                    <Button Content="保存" Style="{StaticResource UiFilledButton}" Margin="0,0,8,0" Click="Save_Click" />
+                    <Button Content="关闭" Style="{StaticResource UiOutlinedButton}" Click="Close_Click" />
                 </StackPanel>
                 <Border x:Name="HintCapsule" DockPanel.Dock="Bottom" Margin="0,12,0,0" Padding="12,8" CornerRadius="16"
-                        Background="{StaticResource M3Card}">
-                    <TextBlock x:Name="HintText" Foreground="{StaticResource M3OnSurfaceVariant}" TextWrapping="Wrap" />
+                        Background="{DynamicResource UiCard}">
+                    <TextBlock x:Name="HintText" Foreground="{DynamicResource UiTextMuted}" TextWrapping="Wrap" />
                 </Border>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Text="key" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
-                        <TextBox x:Name="KeyBox" Margin="0,0,0,10" FontFamily="{StaticResource M3Mono}" />
-                        <TextBlock Text="名称" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
+                        <TextBlock Text="key" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
+                        <TextBox x:Name="KeyBox" Margin="0,0,0,10" FontFamily="{StaticResource UiMono}" />
+                        <TextBlock Text="名称" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
                         <TextBox x:Name="NameBox" Margin="0,0,0,10" />
-                        <TextBlock Text="描述" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
-                        <TextBox x:Name="DescBox" Style="{StaticResource M3MultilineTextBox}"
+                        <TextBlock Text="描述" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
+                        <TextBox x:Name="DescBox" Style="{StaticResource UiMultilineTextBox}"
                                  Margin="0,0,0,10" MinHeight="56" />
-                        <TextBlock Text="分组" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
+                        <TextBlock Text="分组" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
                         <TextBox x:Name="GroupBox" Margin="0,0,0,10" />
-                        <TextBlock Text="端口" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
-                        <TextBox x:Name="PortBox" Margin="0,0,0,10" FontFamily="{StaticResource M3Mono}" />
-                        <TextBlock Text="目录" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
+                        <TextBlock Text="端口" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
+                        <TextBox x:Name="PortBox" Margin="0,0,0,10" FontFamily="{StaticResource UiMono}" />
+                        <TextBlock Text="目录" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
                         <TextBox x:Name="DirBox" Margin="0,0,0,10" TextWrapping="Wrap" />
-                        <TextBlock Text="启动命令" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
-                        <TextBox x:Name="CmdBox" Margin="0,0,0,10" TextWrapping="Wrap" FontFamily="{StaticResource M3Mono}" />
-                        <TextBlock Text="停止命令" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
-                        <TextBox x:Name="StopBox" Margin="0,0,0,10" TextWrapping="Wrap" FontFamily="{StaticResource M3Mono}" />
-                        <TextBlock Text="依赖（逗号分隔 key）" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
-                        <TextBox x:Name="DepsBox" Margin="0,0,0,10" FontFamily="{StaticResource M3Mono}" />
-                        <TextBlock Text="环境变量（每行 KEY=VALUE）" Foreground="{StaticResource M3OnSurfaceVariant}" Margin="0,0,0,4" />
-                        <TextBox x:Name="EnvBox" Style="{StaticResource M3MultilineTextBox}"
-                                 Height="88" FontFamily="{StaticResource M3Mono}" />
+                        <TextBlock Text="启动命令" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
+                        <TextBox x:Name="CmdBox" Margin="0,0,0,10" TextWrapping="Wrap" FontFamily="{StaticResource UiMono}" />
+                        <TextBlock Text="停止命令" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
+                        <TextBox x:Name="StopBox" Margin="0,0,0,10" TextWrapping="Wrap" FontFamily="{StaticResource UiMono}" />
+                        <TextBlock Text="依赖（逗号分隔 key）" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
+                        <TextBox x:Name="DepsBox" Margin="0,0,0,10" FontFamily="{StaticResource UiMono}" />
+                        <TextBlock Text="环境变量（每行 KEY=VALUE）" Foreground="{DynamicResource UiTextMuted}" Margin="0,0,0,4" />
+                        <TextBox x:Name="EnvBox" Style="{StaticResource UiMultilineTextBox}"
+                                 Height="88" FontFamily="{StaticResource UiMono}" />
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>

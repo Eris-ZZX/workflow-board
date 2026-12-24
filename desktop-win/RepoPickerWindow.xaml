@@ -8,7 +8,7 @@
         ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        FontFamily="{StaticResource M3Font}" FontSize="13"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
         TextOptions.TextFormattingMode="Display"
         KeyDown="Window_KeyDown"
         PreviewMouseWheel="Window_PreviewMouseWheel">
@@ -18,8 +18,8 @@
         <local:EmptyToVisibilityConverter x:Key="EmptyToVisibility" />
     </Window.Resources>
 
-    <Border Background="{StaticResource M3Surface}"
-            BorderBrush="{StaticResource M3Hairline}" BorderThickness="1"
+    <Border Background="{DynamicResource UiCanvas}"
+            BorderBrush="{DynamicResource UiHairline}" BorderThickness="1"
             CornerRadius="20">
         <Border.Effect>
             <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.14" Color="#1B1B1F" />
@@ -37,8 +37,8 @@
             <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,14"
                        Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
                 <TextBlock Text="配置跟踪仓" FontSize="18" FontWeight="SemiBold"
-                           VerticalAlignment="Center" Foreground="{StaticResource M3OnSurface}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource M3IconButton}"
+                           VerticalAlignment="Center" Foreground="{DynamicResource UiText}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource UiIconButton}"
                         Click="Close_Click" ToolTip="关闭 (Esc)" Content="✕" />
             </DockPanel>
 
@@ -48,11 +48,11 @@
                          KeyDown="SearchBox_KeyDown" />
                 <TextBlock Text="搜索 owner/repo 或描述…" FontSize="13" Margin="12,0,0,0"
                            VerticalAlignment="Center" IsHitTestVisible="False"
-                           Foreground="{StaticResource M3Outline}"
+                           Foreground="{DynamicResource UiTextFaint}"
                            Visibility="{Binding Query, Converter={StaticResource EmptyToVisibility}}" />
             </Grid>
 
-            <Border Grid.Row="2" Background="{StaticResource M3Tonal}" CornerRadius="16" Padding="8">
+            <Border Grid.Row="2" Background="{DynamicResource UiTonal}" CornerRadius="16" Padding="8">
                 <Grid>
                     <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
@@ -66,14 +66,14 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="{Binding FullName}" FontSize="13.5"
                                                            FontWeight="SemiBold"
-                                                           Foreground="{StaticResource M3OnSurface}"
+                                                           Foreground="{DynamicResource UiText}"
                                                            TextWrapping="Wrap" />
                                                 <TextBlock Text="{Binding Badges}" FontSize="12"
                                                            Margin="8,1,0,0" VerticalAlignment="Center"
-                                                           Foreground="{StaticResource M3Primary}" />
+                                                           Foreground="{DynamicResource UiAccent}" />
                                             </StackPanel>
                                             <TextBlock Text="{Binding MetaText}" FontSize="12"
-                                                       Foreground="{StaticResource M3OnSurfaceVariant}"
+                                                       Foreground="{DynamicResource UiTextMuted}"
                                                        TextWrapping="Wrap" />
                                         </StackPanel>
                                     </CheckBox>
@@ -82,10 +82,10 @@
                         </ItemsControl>
                     </ScrollViewer>
 
-                    <TextBlock Text="加载中…" FontSize="13" Foreground="{StaticResource M3Outline}"
+                    <TextBlock Text="加载中…" FontSize="13" Foreground="{DynamicResource UiTextFaint}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
-                    <TextBlock Text="没有匹配的仓库" FontSize="13" Foreground="{StaticResource M3Outline}"
+                    <TextBlock Text="没有匹配的仓库" FontSize="13" Foreground="{DynamicResource UiTextFaint}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                IsHitTestVisible="False"
                                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
@@ -94,25 +94,25 @@
 
             <DockPanel Grid.Row="3" Margin="0,10,0,0" LastChildFill="False">
                 <TextBlock Text="{Binding Status}" FontSize="12" VerticalAlignment="Center"
-                           Foreground="{StaticResource M3OnSurfaceVariant}" TextWrapping="Wrap" />
-                <Button DockPanel.Dock="Right" Content="加载更多" Style="{StaticResource M3TonalButton}"
+                           Foreground="{DynamicResource UiTextMuted}" TextWrapping="Wrap" />
+                <Button DockPanel.Dock="Right" Content="加载更多" Style="{StaticResource UiTonalButton}"
                         Click="LoadMore_Click" IsEnabled="{Binding CanLoadMore}"
                         Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}" />
             </DockPanel>
 
             <Border Grid.Row="4" Margin="0,10,0,0" Padding="12,8" CornerRadius="16"
-                    Background="{StaticResource M3BlockedContainer}"
+                    Background="{DynamicResource UiDangerSoft}"
                     Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
                 <TextBlock Text="{Binding ErrorText}" FontSize="12.5" TextWrapping="Wrap"
-                           Foreground="{StaticResource M3OnBlocked}" />
+                           Foreground="{DynamicResource UiDanger}" />
             </Border>
 
             <DockPanel Grid.Row="5" Margin="0,16,0,0" LastChildFill="False">
                 <Button DockPanel.Dock="Right" Content="{Binding SaveText}"
-                        Style="{StaticResource M3FilledButton}" Click="Save_Click"
+                        Style="{StaticResource UiFilledButton}" Click="Save_Click"
                         IsEnabled="{Binding CanSave}" />
                 <Button DockPanel.Dock="Right" Content="取消" Margin="0,0,8,0"
-                        Style="{StaticResource M3OutlinedButton}" Click="Close_Click" />
+                        Style="{StaticResource UiOutlinedButton}" Click="Close_Click" />
             </DockPanel>
         </Grid>
     </Border>

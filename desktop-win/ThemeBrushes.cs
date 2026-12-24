@@ -1,0 +1,68 @@
+using System.Windows;
+using System.Windows.Media;
+
+namespace WorkflowBoard;
+
+/// <summary>Looks up live theme brushes so C# view-models follow Light / DarkGlass swaps.</summary>
+internal static class ThemeBrushes
+{
+    public static Brush Get(string key)
+    {
+        if (Application.Current?.TryFindResource(key) is Brush brush)
+            return brush;
+        return Brushes.Gray;
+    }
+
+    public static Brush Canvas => Get("UiCanvas");
+    public static Brush Card => Get("UiCard");
+    public static Brush Tonal => Get("UiTonal");
+    public static Brush Hairline => Get("UiHairline");
+    public static Brush Text => Get("UiText");
+    public static Brush TextMuted => Get("UiTextMuted");
+    public static Brush TextFaint => Get("UiTextFaint");
+    public static Brush Accent => Get("UiAccent");
+    public static Brush Danger => Get("UiDanger");
+    public static Brush DangerSoft => Get("UiDangerSoft");
+    public static Brush SelectedRow => Get("UiSelectedRow");
+    public static Brush SelectedRowStroke => Get("UiSelectedRowStroke");
+    public static Brush RunningCard => Get("UiRunningCard");
+    public static Brush DotRunning => Get("UiDotRunning");
+    public static Brush DotStarting => Get("UiDotStarting");
+    public static Brush DotStopped => Get("UiDotStopped");
+    public static Brush DotError => Get("UiDotError");
+    public static Brush LogError => Get("UiLogError");
+    public static Brush WfBacklog => Get("UiWfBacklog");
+    public static Brush WfDoing => Get("UiWfDoing");
+    public static Brush WfReview => Get("UiWfReview");
+    public static Brush WfReviewed => Get("UiWfReviewed");
+    public static Brush WfBlocked => Get("UiWfBlocked");
+    public static Brush WfDone => Get("UiWfDone");
+    public static Brush WfBacklogSoft => Get("UiWfBacklogSoft");
+    public static Brush WfDoingSoft => Get("UiWfDoingSoft");
+    public static Brush WfReviewSoft => Get("UiWfReviewSoft");
+    public static Brush WfReviewedSoft => Get("UiWfReviewedSoft");
+    public static Brush WfBlockedSoft => Get("UiWfBlockedSoft");
+    public static Brush WfDoneSoft => Get("UiWfDoneSoft");
+    public static Brush RailSelected => Get("UiRailSelected");
+    public static Brush RailSelectedStroke => Get("UiRailSelectedStroke");
+
+    public static Brush AccentFor(string columnKey) => columnKey switch
+    {
+        "doing" => WfDoing,
+        "review" => WfReview,
+        "reviewed" => WfReviewed,
+        "blocked" => WfBlocked,
+        "done" => WfDone,
+        _ => WfBacklog,
+    };
+
+    public static Brush SoftFor(string columnKey) => columnKey switch
+    {
+        "doing" => WfDoingSoft,
+        "review" => WfReviewSoft,
+        "reviewed" => WfReviewedSoft,
+        "blocked" => WfBlockedSoft,
+        "done" => WfDoneSoft,
+        _ => WfBacklogSoft,
+    };
+}

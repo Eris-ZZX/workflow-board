@@ -21,7 +21,9 @@ public partial class ServiceEditorWindow : Window
         _host = host;
         ServiceList.ItemsSource = _items;
         LoadFromDisk();
-        SourceInitialized += (_, _) => NativeMethods.ApplyLightChrome(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        ThemeManager.Changed += OnThemeChanged;
+        Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
     }
 
     void LoadFromDisk()
@@ -127,18 +129,18 @@ public partial class ServiceEditorWindow : Window
         HintText.Text = text;
         if (error)
         {
-            HintCapsule.Background = (Brush)FindResource("M3BlockedContainer");
-            HintText.Foreground = (Brush)FindResource("M3OnBlocked");
+            HintCapsule.Background = (Brush)FindResource("UiDangerSoft");
+            HintText.Foreground = (Brush)FindResource("UiDanger");
             return;
         }
         if (success)
         {
-            HintCapsule.Background = (Brush)FindResource("M3DoneContainer");
-            HintText.Foreground = (Brush)FindResource("M3OnDone");
+            HintCapsule.Background = (Brush)FindResource("UiWfDoneSoft");
+            HintText.Foreground = (Brush)FindResource("UiSuccess");
             return;
         }
-        HintCapsule.Background = (Brush)FindResource("M3Card");
-        HintText.Foreground = (Brush)FindResource("M3OnSurfaceVariant");
+        HintCapsule.Background = (Brush)FindResource("UiCard");
+        HintText.Foreground = (Brush)FindResource("UiTextMuted");
     }
 
     void Bind(ServiceDef? def)
@@ -190,4 +192,6 @@ public partial class ServiceEditorWindow : Window
         Env = new Dictionary<string, string>(s.Env, StringComparer.Ordinal),
         Deps = s.Deps.ToList(),
     };
+
+    void OnThemeChanged() => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
 }

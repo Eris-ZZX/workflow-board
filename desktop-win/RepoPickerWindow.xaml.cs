@@ -40,7 +40,9 @@ public partial class RepoPickerWindow : Window
             }
         };
         Closing += OnClosing;
-        SourceInitialized += (_, _) => NativeMethods.ApplyLightChrome(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        ThemeManager.Changed += OnThemeChanged;
+        Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
     }
 
     /// <summary>是否成功保存过（主窗口据此决定要不要提示）。</summary>
@@ -134,4 +136,6 @@ public partial class RepoPickerWindow : Window
     {
         if (!_cts.IsCancellationRequested) _cts.Cancel();
     }
+
+    void OnThemeChanged() => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
 }

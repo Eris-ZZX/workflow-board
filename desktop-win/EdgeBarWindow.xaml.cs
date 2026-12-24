@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace WorkflowBoard;
@@ -11,6 +12,7 @@ public partial class EdgeBarWindow : Window
     const double SnapThreshold = 12;
 
     readonly Action _openMain;
+    readonly Action<string> _openColumn;
     readonly Func<bool, Task> _refresh;
     readonly Action _dockLeft;
     readonly Action _dockRight;
@@ -23,12 +25,20 @@ public partial class EdgeBarWindow : Window
     bool _pressArmed;
     bool _dragged;
     int _pollGate;
+    string? _pendingColumn;
 
-    public EdgeBarWindow(ShellViewModel vm, Action openMain, Func<bool, Task> refresh, Action dockLeft, Action dockRight)
+    public EdgeBarWindow(
+        ShellViewModel vm,
+        Action openMain,
+        Action<string> openColumn,
+        Func<bool, Task> refresh,
+        Action dockLeft,
+        Action dockRight)
     {
         InitializeComponent();
         DataContext = vm;
         _openMain = openMain;
+        _openColumn = openColumn;
         _refresh = refresh;
         _dockLeft = dockLeft;
         _dockRight = dockRight;
@@ -53,9 +63,13 @@ public partial class EdgeBarWindow : Window
         SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(this).Handle;
-            NativeMethods.ApplyLightChrome(hwnd);
+            ThemeManager.ApplyChrome(hwnd);
         };
+        ThemeManager.Changed += OnThemeChanged;
+        Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
     }
+
+    void OnThemeChanged() => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
 
     internal bool IsDocked => _docked;
     internal bool DockedRight => _dockedRight;
@@ -157,6 +171,7 @@ public partial class EdgeBarWindow : Window
         _dragOrigin = e.GetPosition(this);
         _pressArmed = true;
         _dragged = false;
+        _pendingColumn = FindColumnKey(e.OriginalSource as DependencyObject);
     }
 
     void Window_PreviewMouseMove(object sender, MouseEventArgs e)
@@ -182,11 +197,35 @@ public partial class EdgeBarWindow : Window
     void Window_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (_pressArmed && !_dragged)
-            _openMain();
+        {
+            if (!string.IsNullOrEmpty(_pendingColumn))
+                _openColumn(_pendingColumn);
+            else
+                _openMain();
+        }
         _pressArmed = false;
         _dragged = false;
+        _pendingColumn = null;
     }
 
+    void RailRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string key })
+            _pendingColumn = key;
+    }
+
+    static string? FindColumnKey(DependencyObject? current)
+    {
+        while (current != null)
+        {
+            if (current is FrameworkElement { Tag: string key } && !string.IsNullOrWhiteSpace(key))
+                return key;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return null;
+    }
+
+    void ToggleTheme_Click(object sender, RoutedEventArgs e) => ThemeManager.Toggle();
     void OpenMain_Click(object sender, RoutedEventArgs e) => _openMain();
     async void Refresh_Click(object sender, RoutedEventArgs e) => await _refresh(true);
     void DockLeft_Click(object sender, RoutedEventArgs e) => _dockLeft();

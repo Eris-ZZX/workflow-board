@@ -11,8 +11,9 @@ repos:
       - wf:backlog
       - wf:doing
       - wf:review
-      - wf:done
+      - wf:reviewed
       - wf:blocked
+      - wf:done
 
   - id: pqe-platform
     name: PQE/问题平台
@@ -22,22 +23,26 @@ repos:
       - wf:backlog
       - wf:doing
       - wf:review
-      - wf:done
+      - wf:reviewed
       - wf:blocked
+      - wf:done
 
 columns:
   - key: backlog
-    title: 待办
+    title: 待开工
     label: wf:backlog
   - key: doing
-    title: 进行中
+    title: 开发中
     label: wf:doing
   - key: review
-    title: 评审中
+    title: 待审查
     label: wf:review
-  - key: done
-    title: 已完成
-    label: wf:done
+  - key: reviewed
+    title: 待验收
+    label: wf:reviewed
   - key: blocked
     title: 阻塞
     label: wf:blocked
+  - key: done
+    title: 已完成
+    label: wf:done
