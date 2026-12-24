@@ -2,39 +2,64 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Workflow Board"
-        Width="56" Height="228"
+        Width="68" SizeToContent="Height"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        FontFamily="Segoe UI, Microsoft YaHei UI"
+        FontFamily="{StaticResource M3Font}"
         PreviewMouseLeftButtonDown="Window_PreviewMouseLeftButtonDown"
         PreviewMouseMove="Window_PreviewMouseMove"
         PreviewMouseLeftButtonUp="Window_PreviewMouseLeftButtonUp">
-    <Border x:Name="Shell" Background="{StaticResource ShellBg}"
-            BorderBrush="{StaticResource ShellStroke}" BorderThickness="1"
-            CornerRadius="0,10,10,0" Padding="4,8">
+    <Window.ContextMenu>
+        <ContextMenu>
+            <MenuItem Header="打开主窗口" Click="OpenMain_Click" />
+            <MenuItem Header="立即刷新" Click="Refresh_Click" />
+            <Separator />
+            <MenuItem Header="贴左边" Click="DockLeft_Click" />
+            <MenuItem Header="贴右边" Click="DockRight_Click" />
+        </ContextMenu>
+    </Window.ContextMenu>
+    <Border x:Name="Shell" Background="{StaticResource M3Surface}"
+            BorderBrush="{StaticResource M3Hairline}" BorderThickness="1"
+            CornerRadius="26,0,0,26" Padding="6,10">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="14" ShadowDepth="1" Opacity="0.12" Color="#1B1B1F" />
+        </Border.Effect>
         <StackPanel>
-            <TextBlock Text="WF" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center"
-                       Foreground="{StaticResource TextSecondary}" Margin="0,0,0,6" />
+            <Border Width="32" Height="32" CornerRadius="16" HorizontalAlignment="Center"
+                    Background="{StaticResource M3PrimaryContainer}" Margin="0,0,0,10">
+                <TextBlock Text="WB" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{StaticResource M3OnPrimaryContainer}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
             <ItemsControl ItemsSource="{Binding Columns}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <DockPanel Margin="0,1" LastChildFill="True">
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}"
-                                       FontSize="11" FontWeight="SemiBold" Width="16"
-                                       TextAlignment="Right"
-                                       Foreground="{StaticResource TextPrimary}" />
-                            <TextBlock Text="{Binding Title}" FontSize="9"
-                                       Foreground="{StaticResource TextMuted}"
-                                       TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
+                        <Border CornerRadius="16" Padding="4,6" Margin="0,0,0,6"
+                                Background="{Binding CapsuleBackground}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding CountText}" FontSize="16" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{Binding CapsuleForeground}" />
+                                <TextBlock Text="{Binding ShortTitle}" FontSize="10.5"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{Binding CapsuleForeground}" />
+                            </StackPanel>
+                        </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Border Height="1" Background="{StaticResource CardStroke}" Margin="2,8" />
-            <TextBlock Text="{Binding ServiceOverview}" FontSize="10" FontWeight="SemiBold"
-                       HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"
-                       Foreground="{StaticResource AccentSoft}" />
+            <Border CornerRadius="16" Padding="4,7" Margin="0,4,0,0"
+                    Background="{StaticResource M3Primary}">
+                <StackPanel>
+                    <TextBlock Text="{Binding ServiceRatioText}" FontSize="13" FontWeight="SemiBold"
+                               FontFamily="{StaticResource M3Mono}"
+                               HorizontalAlignment="Center"
+                               Foreground="{StaticResource M3OnPrimary}" />
+                    <TextBlock Text="服务" FontSize="10.5" HorizontalAlignment="Center"
+                               Foreground="{StaticResource M3OnPrimary}" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </Border>
 </Window>

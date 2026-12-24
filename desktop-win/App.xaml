@@ -8,8 +8,10 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="Themes/Dark.xaml" />
+                <ResourceDictionary Source="Themes/MaterialLight.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <local:BoolToVisibilityConverter x:Key="BoolToVis" xmlns:local="clr-namespace:WorkflowBoard" />
+            <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis" xmlns:local="clr-namespace:WorkflowBoard" />
             <local:InverseEmptyToVisibilityConverter x:Key="EmptyToVis" xmlns:local="clr-namespace:WorkflowBoard" />
             <local:EmptyToVisibilityConverter x:Key="PlaceholderVis" xmlns:local="clr-namespace:WorkflowBoard" />
         </ResourceDictionary>

@@ -12,6 +12,8 @@ public partial class EdgeBarWindow : Window
 
     readonly Action _openMain;
     readonly Func<bool, Task> _refresh;
+    readonly Action _dockLeft;
+    readonly Action _dockRight;
     readonly DispatcherTimer _timer;
 
     bool _allowClose;
@@ -22,12 +24,14 @@ public partial class EdgeBarWindow : Window
     bool _dragged;
     int _pollGate;
 
-    public EdgeBarWindow(ShellViewModel vm, Action openMain, Func<bool, Task> refresh)
+    public EdgeBarWindow(ShellViewModel vm, Action openMain, Func<bool, Task> refresh, Action dockLeft, Action dockRight)
     {
         InitializeComponent();
         DataContext = vm;
         _openMain = openMain;
         _refresh = refresh;
+        _dockLeft = dockLeft;
+        _dockRight = dockRight;
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _timer.Tick += async (_, _) => await PollAsync();
@@ -35,6 +39,10 @@ public partial class EdgeBarWindow : Window
         {
             DockToEdge(right: true);
             _timer.Start();
+        };
+        SizeChanged += (_, _) =>
+        {
+            if (_docked) SnapToDockedEdge();
         };
         Closing += (_, e) =>
         {
@@ -45,7 +53,7 @@ public partial class EdgeBarWindow : Window
         SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(this).Handle;
-            NativeMethods.ApplyDarkChrome(hwnd);
+            NativeMethods.ApplyLightChrome(hwnd);
         };
     }
 
@@ -68,7 +76,7 @@ public partial class EdgeBarWindow : Window
     {
         _docked = true;
         _dockedRight = right;
-        Shell.CornerRadius = right ? new CornerRadius(10, 0, 0, 10) : new CornerRadius(0, 10, 10, 0);
+        Shell.CornerRadius = right ? new CornerRadius(26, 0, 0, 26) : new CornerRadius(0, 26, 26, 0);
         SnapToDockedEdge();
     }
 
@@ -82,10 +90,12 @@ public partial class EdgeBarWindow : Window
     void SnapToDockedEdge()
     {
         var wa = WorkArea();
-        Left = _dockedRight ? wa.Right - Width : wa.Left;
+        var width = ActualWidth > 0 ? ActualWidth : Width;
+        var height = ActualHeight > 0 ? ActualHeight : (double.IsNaN(Height) ? 420 : Height);
+        Left = _dockedRight ? wa.Right - width : wa.Left;
         Top = double.IsNaN(Top)
-            ? wa.Top + (wa.Height - Height) / 2
-            : Math.Max(wa.Top, Math.Min(Top, wa.Bottom - Height));
+            ? wa.Top + (wa.Height - height) / 2
+            : Math.Max(wa.Top, Math.Min(Top, wa.Bottom - height));
     }
 
     void ClampIntoWorkArea()
@@ -93,8 +103,10 @@ public partial class EdgeBarWindow : Window
         if (double.IsNaN(Left) || double.IsNaN(Top)) return;
         var wa = WorkArea();
         if (wa.Width <= 0 || wa.Height <= 0) return;
-        Left = Math.Max(wa.Left, Math.Min(Left, wa.Right - Width));
-        Top = Math.Max(wa.Top, Math.Min(Top, wa.Bottom - Height));
+        var width = ActualWidth > 0 ? ActualWidth : Width;
+        var height = ActualHeight > 0 ? ActualHeight : (double.IsNaN(Height) ? 420 : Height);
+        Left = Math.Max(wa.Left, Math.Min(Left, wa.Right - width));
+        Top = Math.Max(wa.Top, Math.Min(Top, wa.Bottom - height));
     }
 
     Rect WorkArea()
@@ -125,8 +137,9 @@ public partial class EdgeBarWindow : Window
     {
         var wa = WorkArea();
         if (wa.Width <= 0) return;
+        var width = ActualWidth > 0 ? ActualWidth : Width;
         var distLeft = Math.Abs(Left - wa.Left);
-        var distRight = Math.Abs(wa.Right - (Left + Width));
+        var distRight = Math.Abs(wa.Right - (Left + width));
         if (distLeft <= SnapThreshold && distLeft <= distRight)
             DockToEdge(right: false);
         else if (distRight <= SnapThreshold)
@@ -134,7 +147,7 @@ public partial class EdgeBarWindow : Window
         else
         {
             _docked = false;
-            Shell.CornerRadius = new CornerRadius(10);
+            Shell.CornerRadius = new CornerRadius(26);
             ClampIntoWorkArea();
         }
     }
@@ -173,4 +186,9 @@ public partial class EdgeBarWindow : Window
         _pressArmed = false;
         _dragged = false;
     }
+
+    void OpenMain_Click(object sender, RoutedEventArgs e) => _openMain();
+    async void Refresh_Click(object sender, RoutedEventArgs e) => await _refresh(true);
+    void DockLeft_Click(object sender, RoutedEventArgs e) => _dockLeft();
+    void DockRight_Click(object sender, RoutedEventArgs e) => _dockRight();
 }
