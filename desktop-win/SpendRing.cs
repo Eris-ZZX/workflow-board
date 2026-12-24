@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Windows;
 using System.Windows.Media;
+using WorkflowBoard.Core.Spend;
 
 namespace WorkflowBoard;
 
@@ -20,9 +21,9 @@ public sealed class SpendRingVm
 internal static class SpendRings
 {
     internal const double Size = 26;
-    private const double Thickness = 3;
+    const double Thickness = 3;
 
-    private static readonly string[] Palette =
+    static readonly string[] Palette =
     {
         "#4C8DFF",
         "#2FC7A4",
@@ -34,13 +35,10 @@ internal static class SpendRings
     internal static SpendRingVm CursorPlaceholder() =>
         Build("Cursor", null, false, "Cursor 总花费 / 限额", 0);
 
-    internal static SpendRingVm FromSpend(CursorSpendInfo? spend, bool failed, string? error)
+    internal static SpendRingVm FromSpend(CursorSpendSnapshot spend)
     {
-        if (failed || spend is not { Ok: true })
-        {
-            var msg = string.IsNullOrWhiteSpace(error) ? "花费拉取失败" : error!;
-            return Build("Cursor", null, true, "花费不可用：" + msg, 0);
-        }
+        if (!spend.Ok)
+            return FromSpendFailure(spend.Error ?? spend.Code ?? "花费拉取失败");
 
         var total = spend.TotalSpend ?? Add(spend.GrokBotSpend, spend.CursorSpend);
         var percent = spend.Percent ?? PercentOf(total, spend.SpendLimit);
@@ -52,12 +50,17 @@ internal static class SpendRings
             tip.Append(" / 限额 ").Append(Money(spend.SpendLimit)).Append('（').Append(PercentLabel(percent)).Append('）');
         if (!string.IsNullOrWhiteSpace(spend.Text))
             tip.Append('\n').Append(spend.Text);
+        if (spend.Stale)
+            tip.Append("\n上次成功结果（stale）");
         return Build("Cursor", percent, false, tip.ToString(), 0);
     }
 
+    internal static SpendRingVm FromSpendFailure(string message) =>
+        Build("Cursor", null, true, "花费不可用：" + message, 0);
+
     internal static SpendRingVm FromGateway(GatewayBalanceItem item, int index)
     {
-        var name = string.IsNullOrWhiteSpace(item.Name) ? "网关" : item.Name!;
+        var name = string.IsNullOrWhiteSpace(item.Name) ? "网关" : item.Name;
         if (!item.Ok)
         {
             var msg = string.IsNullOrWhiteSpace(item.Error) ? "网关余额不可用" : item.Error!;
@@ -80,7 +83,7 @@ internal static class SpendRings
     internal static SpendRingVm GatewayError(string message) =>
         Build("网关", null, true, string.IsNullOrWhiteSpace(message) ? "网关余额拉取失败" : message, 1);
 
-    private static SpendRingVm Build(string caption, double? percent, bool failed, string tip, int paletteIndex)
+    static SpendRingVm Build(string caption, double? percent, bool failed, string tip, int paletteIndex)
     {
         var danger = failed || percent is >= 100;
         return new SpendRingVm
@@ -115,7 +118,7 @@ internal static class SpendRings
         return geo;
     }
 
-    private static string CenterText(double? percent)
+    static string CenterText(double? percent)
     {
         if (percent is null || double.IsNaN(percent.Value) || double.IsInfinity(percent.Value)) return "—";
         var value = percent.Value;
@@ -125,22 +128,22 @@ internal static class SpendRings
         return value.ToString("0.0", CultureInfo.InvariantCulture);
     }
 
-    private static string PercentLabel(double? percent) =>
+    static string PercentLabel(double? percent) =>
         percent is null ? "—" : CenterText(percent) + "%";
 
-    private static double? Add(double? a, double? b)
+    static double? Add(double? a, double? b)
     {
         if (a is null || b is null) return null;
         return Math.Round(a.Value + b.Value, 2, MidpointRounding.AwayFromZero);
     }
 
-    private static double? PercentOf(double? used, double? limit)
+    static double? PercentOf(double? used, double? limit)
     {
         if (used is null || limit is null || limit <= 0) return null;
         return Math.Round(used.Value / limit.Value * 1000, MidpointRounding.AwayFromZero) / 10.0;
     }
 
-    private static string Money(double? value)
+    static string Money(double? value)
     {
         if (value is null || double.IsNaN(value.Value) || double.IsInfinity(value.Value)) return "—";
         var cents = (long)Math.Round(value.Value * 100, MidpointRounding.AwayFromZero);
@@ -151,7 +154,7 @@ internal static class SpendRings
         return frac == 0 ? $"{sign}${whole}" : $"{sign}${whole}.{frac:00}";
     }
 
-    private static Brush BrushOf(string hex)
+    static Brush BrushOf(string hex)
     {
         var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
         if (brush.CanFreeze) brush.Freeze();

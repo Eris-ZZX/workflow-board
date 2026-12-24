@@ -1,4 +1,3 @@
-using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -12,20 +11,21 @@ namespace WorkflowBoard;
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
-    private readonly WinForms.NotifyIcon _icon;
-    private readonly WinForms.ContextMenuStrip _menu;
-    private readonly WinForms.ToolStripMenuItem _showHide;
-    private readonly WinForms.ToolStripMenuItem _dockLeft;
-    private readonly WinForms.ToolStripMenuItem _dockRight;
-    private readonly WinForms.ToolStripMenuItem _autoStart;
-    private readonly WinForms.ToolStripMenuItem _configureRepos;
+    readonly WinForms.NotifyIcon _icon;
+    readonly WinForms.ContextMenuStrip _menu;
+    readonly WinForms.ToolStripMenuItem _showHide;
+    readonly WinForms.ToolStripMenuItem _dockLeft;
+    readonly WinForms.ToolStripMenuItem _dockRight;
+    readonly WinForms.ToolStripMenuItem _autoStart;
 
-    private Func<string> _visibilityLabel = () => "显示看板";
-    private bool _dockedLeftActive;
-    private bool _dockedRightActive;
+    Func<string> _visibilityLabel = () => "显示贴边条";
+    bool _dockedLeftActive;
+    bool _dockedRightActive;
 
     internal TrayIcon(
         Action toggleVisible,
+        Action openMain,
+        Action openServices,
         Action dockLeft,
         Action dockRight,
         Action refresh,
@@ -37,28 +37,28 @@ internal sealed class TrayIcon : IDisposable
         _menu = new WinForms.ContextMenuStrip
         {
             ShowImageMargin = false,
-            // 与深色玻璃一致的自绘配色，避免默认浅色菜单突兀。
             Renderer = DarkMenuRenderer.Instance,
             BackColor = Color.FromArgb(0x23, 0x24, 0x2B),
             ForeColor = Color.FromArgb(0xF3, 0xF4, 0xF8),
             Font = new Font("Microsoft YaHei UI", 9f),
         };
 
-        _showHide = new WinForms.ToolStripMenuItem("显示看板", null, (_, _) => toggleVisible());
+        _showHide = new WinForms.ToolStripMenuItem("显示贴边条", null, (_, _) => toggleVisible());
         _dockLeft = new WinForms.ToolStripMenuItem("贴左边", null, (_, _) => dockLeft());
         _dockRight = new WinForms.ToolStripMenuItem("贴右边", null, (_, _) => dockRight());
         _autoStart = new WinForms.ToolStripMenuItem("开机自启", null, (_, _) => toggleAutoStart());
-        _configureRepos = new WinForms.ToolStripMenuItem("配置跟踪仓…", null, (_, _) => configureRepos());
 
         _menu.Items.AddRange(new WinForms.ToolStripItem[]
         {
+            new WinForms.ToolStripMenuItem("打开主窗口", null, (_, _) => openMain()),
+            new WinForms.ToolStripMenuItem("打开端口服务", null, (_, _) => openServices()),
             _showHide,
             new WinForms.ToolStripSeparator(),
             _dockLeft,
             _dockRight,
             new WinForms.ToolStripSeparator(),
             new WinForms.ToolStripMenuItem("立即刷新", null, (_, _) => refresh()),
-            _configureRepos,
+            new WinForms.ToolStripMenuItem("配置跟踪仓…", null, (_, _) => configureRepos()),
             new WinForms.ToolStripMenuItem("密钥配置…", null, (_, _) => configureSecrets()),
             _autoStart,
             new WinForms.ToolStripSeparator(),
@@ -68,7 +68,6 @@ internal sealed class TrayIcon : IDisposable
         _menu.Opening += (_, _) =>
         {
             _showHide.Text = _visibilityLabel();
-            // 深色自绘下 Checked 的勾不太可靠，改用文本前缀表达状态。
             _autoStart.Text = AutoStart.IsEnabled() ? "开机自启  ✓" : "开机自启";
             _dockLeft.Text = _dockedLeftActive ? "贴左边  ✓" : "贴左边";
             _dockRight.Text = _dockedRightActive ? "贴右边  ✓" : "贴右边";
@@ -84,16 +83,14 @@ internal sealed class TrayIcon : IDisposable
             Visible = true,
             ContextMenuStrip = _menu,
         };
-        // 左键点托盘图标 = 显示/隐藏切换。菜单展开时点到的不是图标，忽略。
         _icon.MouseClick += (_, e) =>
         {
             if (e.Button != WinForms.MouseButtons.Left) return;
             if (_menu.Visible) return;
-            toggleVisible();
+            openMain();
         };
     }
 
-    /// <summary>菜单文案随窗口可见性切换（显示看板 / 隐藏看板）。</summary>
     internal void BindVisibilityLabel(Func<string> label) => _visibilityLabel = label;
 
     internal void SetDockState(bool docked, bool dockedRight)
@@ -102,19 +99,7 @@ internal sealed class TrayIcon : IDisposable
         _dockedRightActive = docked && dockedRight;
     }
 
-    internal void ShowBalloon(string title, string text)
-    {
-        try
-        {
-            _icon.ShowBalloonTip(2500, title, text, WinForms.ToolTipIcon.Info);
-        }
-        catch (Exception)
-        {
-            // 托盘气泡失败不影响主功能（部分系统禁用了通知）。
-        }
-    }
-
-    private static Icon CreateIcon()
+    static Icon CreateIcon()
     {
         const int size = 32;
         using var bmp = new Bitmap(size, size);
@@ -157,7 +142,7 @@ internal sealed class TrayIcon : IDisposable
         }
     }
 
-    private static GraphicsPath RoundedRect(Rectangle r, int radius)
+    static GraphicsPath RoundedRect(Rectangle r, int radius)
     {
         var d = radius * 2;
         var path = new GraphicsPath();
@@ -171,7 +156,7 @@ internal sealed class TrayIcon : IDisposable
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DestroyIcon(IntPtr handle);
+    static extern bool DestroyIcon(IntPtr handle);
 
     public void Dispose()
     {
@@ -180,14 +165,13 @@ internal sealed class TrayIcon : IDisposable
         _menu.Dispose();
     }
 
-    /// <summary>深色 ToolStrip 渲染器：仅用于托盘右键菜单（单例，避免被菜单释放时连带 Dispose）。</summary>
-    private sealed class DarkMenuRenderer : WinForms.ToolStripProfessionalRenderer
+    sealed class DarkMenuRenderer : WinForms.ToolStripProfessionalRenderer
     {
         internal static readonly DarkMenuRenderer Instance = new();
 
-        private static readonly Color MenuBg = Color.FromArgb(0x23, 0x24, 0x2B);
-        private static readonly Color HoverBg = Color.FromArgb(0x33, 0x35, 0x40);
-        private static readonly Color TextFg = Color.FromArgb(0xF3, 0xF4, 0xF8);
+        static readonly Color MenuBg = Color.FromArgb(0x23, 0x24, 0x2B);
+        static readonly Color HoverBg = Color.FromArgb(0x33, 0x35, 0x40);
+        static readonly Color TextFg = Color.FromArgb(0xF3, 0xF4, 0xF8);
 
         protected override void OnRenderToolStripBackground(WinForms.ToolStripRenderEventArgs e)
         {

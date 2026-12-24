@@ -3,278 +3,187 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WorkflowBoard"
         Title="Workflow Board"
-        Width="40" Height="140"
-        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="Manual"
-        Topmost="True" UseLayoutRounding="True" SnapsToDevicePixels="True"
-        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="11"
-        TextOptions.TextFormattingMode="Display"
-        PreviewKeyDown="Window_PreviewKeyDown"
-        PreviewMouseLeftButtonDown="Window_PreviewMouseLeftButtonDown"
-        PreviewMouseMove="Window_PreviewMouseMove"
-        PreviewMouseLeftButtonUp="Window_PreviewMouseLeftButtonUp">
-
+        Width="1180" Height="740"
+        MinWidth="960" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        Background="#FF14161C"
+        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12"
+        ShowInTaskbar="True">
     <Window.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVis" />
     </Window.Resources>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#FF1B1C22" Padding="12,10" BorderBrush="#FF34363F" BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="刷新" Style="{StaticResource GhostButton}" Margin="0,0,6,0" Click="Refresh_Click" />
+                    <Button Content="配置跟踪仓" Style="{StaticResource GhostButton}" Margin="0,0,6,0" Click="Repos_Click" />
+                    <Button Content="密钥配置" Style="{StaticResource GhostButton}" Click="Secrets_Click" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <local:SpendRingView DataContext="{Binding CursorRing}" Margin="0,0,10,0" />
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                        <TextBlock Text="{Binding SpendText}" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding GatewayText}" Foreground="{StaticResource TextSecondary}" FontSize="11" />
+                        <TextBlock Text="{Binding StaleHint}" Foreground="#FFF0A93B" FontSize="10"
+                                   Visibility="{Binding StaleHint, Converter={StaticResource EmptyToVis}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding ServiceOverview}" VerticalAlignment="Center"
+                               Foreground="{StaticResource AccentSoft}" FontWeight="SemiBold" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
-    <!-- 玻璃外壳：贴边侧直角、内侧圆角（圆角方向随贴左/贴右切换） -->
-    <Border x:Name="Shell" Background="{StaticResource ShellBg}"
-            BorderBrush="{StaticResource ShellStroke}" BorderThickness="1"
-            CornerRadius="10,0,0,10">
+        <Border DockPanel.Dock="Top" Background="#FF181920" Padding="12,8">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="BoardTabButton" Content="工作流看板" Style="{StaticResource PrimaryButton}"
+                        Margin="0,0,8,0" Click="BoardTab_Click" />
+                <Button x:Name="ServicesTabButton" Content="端口服务" Style="{StaticResource GhostButton}"
+                        Click="ServicesTab_Click" />
+            </StackPanel>
+        </Border>
 
-        <Border.ContextMenu>
-            <ContextMenu>
-                <MenuItem Header="贴左边" Click="DockLeft_Click" />
-                <MenuItem Header="贴右边" Click="DockRight_Click" />
-                <Separator />
-                <MenuItem Header="立即刷新" Click="Refresh_Click" />
-                <MenuItem Header="隐藏到托盘" Click="HideToTray_Click" />
-                <MenuItem Header="退出" Click="Exit_Click" />
-            </ContextMenu>
-        </Border.ContextMenu>
-
-        <Grid>
-            <!-- ——— 收起态：5 行轨道 + 底部花费圆环 ——— -->
-            <Grid x:Name="CollapsedRoot">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-            <ItemsControl x:Name="CollapsedList" Grid.Row="0" Margin="0,2,0,0" ItemsSource="{Binding Columns}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <UniformGrid Columns="1" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button x:Name="RailRow" Style="{StaticResource RailRowCompact}" Tag="{Binding Key}"
-                                Click="RailRow_Click" ToolTip="{Binding Title}">
-                            <Grid>
-                                <Border Width="3" Height="14" CornerRadius="1.5"
-                                        HorizontalAlignment="Left" VerticalAlignment="Center"
-                                        Margin="2,0,0,0" Background="{Binding Accent}" />
-                                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
-                                            Margin="7,0,0,0">
-                                    <TextBlock Text="{Binding CountText}" FontSize="12" FontWeight="Bold"
-                                               HorizontalAlignment="Center" LineHeight="14" LineStackingStrategy="BlockLineHeight"
-                                               Foreground="{StaticResource TextPrimary}" />
-                                    <TextBlock Text="{Binding ShortTitle}" FontSize="7.5"
-                                               HorizontalAlignment="Center" LineHeight="9" LineStackingStrategy="BlockLineHeight"
-                                               Foreground="{StaticResource TextMuted}" />
-                                </StackPanel>
-                            </Grid>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-                <ScrollViewer Grid.Row="1" MaxHeight="126" Margin="0,0,0,2"
-                              VerticalScrollBarVisibility="Hidden"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding Rings}">
+        <Grid Margin="12">
+            <Grid Visibility="{Binding ShowBoard, Converter={StaticResource BoolToVis}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="跟踪仓" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" Margin="0,0,8,0" />
+                        <ComboBox Width="220" ItemsSource="{Binding RepoFilters}" SelectedItem="{Binding SelectedRepo}" />
+                        <TextBlock Text="{Binding BoardHint}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{StaticResource TextMuted}" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding Columns}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <UniformGrid Columns="1" />
+                                <UniformGrid Columns="5" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <local:SpendRingView HorizontalAlignment="Center" Margin="0,1,0,0" />
+                                <Border Style="{StaticResource CardSurface}" Margin="0,0,8,0">
+                                    <DockPanel>
+                                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding CountText}" DockPanel.Dock="Right"
+                                                       Foreground="{StaticResource TextMuted}" />
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource TextPrimary}" />
+                                        </DockPanel>
+                                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                            <ItemsControl ItemsSource="{Binding VisibleCards}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="#FF1B1C22" CornerRadius="6" Padding="8,6" Margin="0,0,0,6"
+                                                                Cursor="Hand" MouseLeftButtonUp="IssueCard_Click" Tag="{Binding Url}">
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding NumberText}" FontSize="10"
+                                                                           Foreground="{StaticResource AccentSoft}" />
+                                                                <TextBlock Text="{Binding Title}" TextWrapping="Wrap"
+                                                                           Foreground="{StaticResource TextPrimary}" />
+                                                                <TextBlock Text="{Binding MetaText}" FontSize="10"
+                                                                           Foreground="{StaticResource TextMuted}" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </DockPanel>
+                                </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </ScrollViewer>
+                </DockPanel>
             </Grid>
 
-            <!-- ——— 展开态：左 5 行轨道 + 右卡片列 ——— -->
-            <Grid x:Name="ExpandedRoot" Visibility="Collapsed">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+            <Grid Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="62" />
+                    <ColumnDefinition Width="180" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="340" />
                 </Grid.ColumnDefinitions>
 
-                <!-- 展开顶栏：贴边图标 + 看板同步；第二行是花费三项（失败不冒充已同步） -->
-                <Grid Grid.Row="0" Grid.ColumnSpan="2" Margin="5,2,7,1">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="14" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <DockPanel Grid.Row="0" LastChildFill="False">
-                        <Button x:Name="DockLeftButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
-                                Click="DockLeft_Click" ToolTip="贴左边">
-                            <Grid Width="12" Height="9">
-                                <Border BorderThickness="1" CornerRadius="2" Opacity="0.6"
-                                        BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                <Border Width="2.5" Margin="1" CornerRadius="1" HorizontalAlignment="Left"
-                                        Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            </Grid>
-                        </Button>
-                        <Button x:Name="DockRightButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
-                                Margin="1,0,0,0" Click="DockRight_Click" ToolTip="贴右边">
-                            <Grid Width="12" Height="9">
-                                <Border BorderThickness="1" CornerRadius="2" Opacity="0.6"
-                                        BorderBrush="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                <Border Width="2.5" Margin="1" CornerRadius="1" HorizontalAlignment="Right"
-                                        Background="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                            </Grid>
-                        </Button>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding SyncText}" FontSize="8"
-                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   ToolTip="{Binding Status}" MaxWidth="90">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SyncFailed}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-                                            <Setter Property="FontWeight" Value="SemiBold" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                <Border Grid.Column="0" Style="{StaticResource CardSurface}" Margin="0,0,8,0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="状态筛选" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimary}" Margin="0,0,0,8" />
+                        <StackPanel DockPanel.Dock="Top">
+                            <Button Content="全部" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Tag="all" Click="Filter_Click" />
+                            <Button Content="运行中" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Tag="running" Click="Filter_Click" />
+                            <Button Content="启动中" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Tag="starting" Click="Filter_Click" />
+                            <Button Content="已停止" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Tag="stopped" Click="Filter_Click" />
+                            <Button Content="异常" Style="{StaticResource GhostButton}" Margin="0,0,0,10" Tag="error" Click="Filter_Click" />
+                            <Button Content="全部启动" Style="{StaticResource PrimaryButton}" Margin="0,0,0,4" Click="StartAll_Click" />
+                            <Button Content="全部停止" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Click="StopAll_Click" />
+                            <Button Content="刷新" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Click="RefreshServices_Click" />
+                            <Button Content="维护服务" Style="{StaticResource GhostButton}" Click="Maintain_Click" />
+                        </StackPanel>
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding ServicesHint}" TextWrapping="Wrap"
+                                   Foreground="{StaticResource TextMuted}" FontSize="10" Margin="0,8,0,0" />
                     </DockPanel>
-                    <TextBlock Grid.Row="1" Text="{Binding SpendText}" FontSize="8"
-                               Margin="2,0,0,0" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding SpendToolTip}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SpendFailed}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <ScrollViewer Grid.Row="2" Margin="0,1,0,0" MaxHeight="44"
-                                  HorizontalScrollBarVisibility="Auto"
-                                  VerticalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding Rings}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource CardSurface}" Margin="0,0,8,0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding VisibleServices}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <local:SpendRingView Margin="1,0,3,0" />
+                                    <Border Background="#FF1B1C22" CornerRadius="6" Padding="8" Margin="0,0,0,6"
+                                            MouseLeftButtonUp="ServiceCard_Click" Tag="{Binding Key}">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <Button Content="启动" Style="{StaticResource GhostButton}" Margin="0,0,4,0"
+                                                        Tag="{Binding Key}" Click="StartOne_Click" />
+                                                <Button Content="停止" Style="{StaticResource GhostButton}" Margin="0,0,4,0"
+                                                        Tag="{Binding Key}" Click="StopOne_Click" />
+                                                <Button Content="重启" Style="{StaticResource GhostButton}"
+                                                        Tag="{Binding Key}" Click="RestartOne_Click" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="8" Height="8" Fill="{Binding DotBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
+                                                    <TextBlock Text="{Binding KindText}" Margin="8,0,0,0" Foreground="{StaticResource TextSecondary}" />
+                                                </StackPanel>
+                                                <TextBlock Foreground="{StaticResource TextMuted}" FontSize="10"
+                                                           Text="{Binding Group, StringFormat=分组 {0}}" />
+                                                <TextBlock Foreground="{StaticResource TextMuted}" FontSize="10">
+                                                    <Run Text="端口 " /><Run Text="{Binding PortText}" />
+                                                    <Run Text="  PID " /><Run Text="{Binding PidText}" />
+                                                    <Run Text="  依赖 " /><Run Text="{Binding DepsText}" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding FailReason}" Foreground="{StaticResource DangerBrush}" FontSize="10"
+                                                           Visibility="{Binding HasFail, Converter={StaticResource BoolToVis}}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                </Grid>
+                </Border>
 
-                <!-- 左轨道：同一组 5 行，选中行高亮 -->
-                <ItemsControl Grid.Row="1" Grid.Column="0" Margin="0,1,0,5" ItemsSource="{Binding Columns}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="1" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button x:Name="RailRow" Style="{StaticResource RailRowExpanded}" Tag="{Binding Key}"
-                                    Click="RailRow_Click" ToolTip="{Binding Title}">
-                                <Grid>
-                                    <Border x:Name="SelFill" CornerRadius="8" Margin="3,2"
-                                            Background="{StaticResource SelectedBg}" Opacity="0" />
-                                    <Border x:Name="SelStroke" CornerRadius="8" Margin="3,2"
-                                            BorderThickness="1" Opacity="0"
-                                            BorderBrush="{Binding Accent}" />
-                                    <Grid Margin="7,0,3,0">
-                                        <Border Width="4" Height="21" CornerRadius="2"
-                                                HorizontalAlignment="Left" VerticalAlignment="Center"
-                                                Background="{Binding Accent}" />
-                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                    Margin="6,0,0,0">
-                                            <TextBlock Text="{Binding CountText}" FontSize="14" FontWeight="Bold"
-                                                       HorizontalAlignment="Center" LineHeight="16" LineStackingStrategy="BlockLineHeight"
-                                                       Foreground="{StaticResource TextPrimary}" />
-                                            <TextBlock Text="{Binding Title}" FontSize="8" LineHeight="11" LineStackingStrategy="BlockLineHeight"
-                                                       HorizontalAlignment="Center"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       Foreground="{StaticResource TextMuted}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </Grid>
-                            </Button>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                    <Setter TargetName="SelFill" Property="Opacity" Value="1" />
-                                    <Setter TargetName="SelStroke" Property="Opacity" Value="0.45" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <!-- 右内容区：标题 + 卡片滚动列表 -->
-                <Grid Grid.Row="1" Grid.Column="1" Margin="0,0,7,5">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <DockPanel Grid.Row="0" Margin="0,1,0,5" LastChildFill="False">
-                        <TextBlock Text="{Binding ExpandedHeader}" FontSize="10.5" FontWeight="SemiBold"
-                                   VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}"
-                                   TextTrimming="CharacterEllipsis" />
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                                Click="Collapse_Click" ToolTip="收起 (Esc)">
-                            <Path Width="6" Height="6" Stretch="Fill" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  Data="M0,0 L6,6 M6,0 L0,6" />
-                        </Button>
-                    </DockPanel>
-
-                    <Grid Grid.Row="1">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
-                            <ScrollViewer.Resources>
-                                <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
-                            </ScrollViewer.Resources>
-                            <ItemsControl x:Name="CardList" ItemsSource="{Binding Cards}">
+                <Border Grid.Column="2" Style="{StaticResource CardSurface}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="复制" Style="{StaticResource GhostButton}" Margin="0,0,4,0" Click="CopyLog_Click" />
+                                <Button Content="打开日志" Style="{StaticResource GhostButton}" Click="OpenLog_Click" />
+                            </StackPanel>
+                            <TextBlock Text="实时日志" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding LogLines}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border x:Name="CardRoot" Style="{StaticResource CardSurface}"
-                                                ToolTip="{Binding ToolTipText}">
-                                            <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource TextPrimary}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding MetaText}" FontSize="8.5"
-                                                           Foreground="{StaticResource TextMuted}"
-                                                           Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Conclusion}" FontSize="9"
-                                                           Foreground="{StaticResource TextSecondary}"
-                                                           Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
-                                                           Visibility="{Binding HasConclusion, Converter={StaticResource BoolToVis}}" />
-                                                <Button Content="打开 GitHub" Style="{StaticResource GhostButton}"
-                                                        HorizontalAlignment="Left" Margin="0,6,0,0"
-                                                        Click="OpenGitHub_Click" Tag="{Binding Url}" />
-                                            </StackPanel>
-                                        </Border>
+                                        <TextBlock Text="{Binding Text}" Foreground="{Binding Foreground}"
+                                                   TextWrapping="Wrap" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
-
-                        <TextBlock Text="暂无卡片" FontSize="9" Foreground="{StaticResource TextMuted}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{Binding ShowEmpty, Converter={StaticResource BoolToVis}}" />
-                    </Grid>
-                </Grid>
+                    </DockPanel>
+                </Border>
             </Grid>
         </Grid>
-    </Border>
+    </DockPanel>
 </Window>

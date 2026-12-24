@@ -8,14 +8,15 @@
 - **多仓**：通过 `repos.yaml` 配置若干仓库
 - **工作流标签**：按 `wf:*` label 过滤 Issue，自动刷新
 - **只读**：本仓不做 Issue 写回、不替代产品仓；开发默认本机 Claude Code（cc-switch→shokzai），CloudAgent 仅故障/隔离备用，DSH 仅明示时用
-- **原生桌面壳**：`desktop-win/`（WPF）贴边窄条展示板，消费 `Node /api/board`
+- **原生桌面壳**：`desktop-win/`（WPF）单托盘 + 贴边状态条 + 合并主窗口，进程内直连 `Core`
 
 ## 架构
 
-本仓由两部分组成：
+本仓当前包含：
 
-1. **Node 服务**（`server/`）：零依赖原生 HTTP 服务，聚合各仓 GitHub Issue，输出 `/api/board` 与 `/api/health`。GitHub token 只存在于服务端环境变量，**绝不进入任何响应体**。
-2. **桌面壳**（`desktop-win/`）：Windows 原生贴边看板。启动时探测本机 board 服务，未起则自动拉起；从 `/api/board` 拉数据，收起态窄条（约 40×140）显示各状态计数，点某状态展开（约 250×252）看该状态卡片，展开顶栏第二行显示 Cursor 花费三项。打开 GitHub 用系统浏览器。壳退出**不杀** server（默认保留）。
+1. **.NET 10 Core**（`Core/`）：看板聚合、花费/网关、DPAPI 密钥、本机服务引擎与 CLI 分发。桌面端进程内直连，不再依赖 Node 或 3000 端口。
+2. **桌面壳**（`desktop-win/`）：单一 WPF 进程。1 个托盘、1 个贴边状态条；点击贴边条打开「工作流详细看板 + 端口服务面板」合并主窗口。关窗藏托盘；托盘退出**绝不停止**本机服务。
+3. **旧 Node 服务**（`server/`）：Phase 3 删除前仍保留，供旧测试使用。桌面端不再拉起它。
 
 > 技术选型说明：壳优先选 **WinUI 3**，但本机无 Windows App SDK / Windows Kits，无法脚手架编译；故当前实现为 **WPF**（`net10.0-windows`，模板可直接构建）。贴边/布局逻辑与数据模型均与 UI 框架解耦，后续可在 WinUI 3 环境迁移。
 
@@ -44,19 +45,20 @@ curl http://localhost:3000/api/health
 ### 2) 桌面壳（desktop-win，WPF）
 
 ```bash
-dotnet build desktop-win/WorkflowBoard.csproj   # 或: dotnet build desktop-win
+dotnet build WorkflowBoard.sln
 dotnet run --project desktop-win
 ```
 
-也可直接运行编译产物：`desktop-win/bin/Debug/net10.0-windows/WorkflowBoard.exe`。
+也可直接运行编译产物：`desktop-win/bin/Debug/net10.0-windows/WorkflowBoard.exe`。CLI 兼容入口：`pc.bat status|list|start|stop|restart`。
 
 壳启动行为：
 
-- 探测本机 `http://localhost:3000/api/health`（可用环境变量 `WORKFLOW_BOARD_URL` 覆盖，如自定义 PORT 时）；未起则从仓根拉起 `node --env-file-if-exists=.env server/index.js`。
-- 拉取 `/api/board` 数据，5 秒轮询刷新。
-- 壳退出默认**不杀** server（保留常驻，供后续实例复用）。
+- 进程内调用 `Core` 的 `BoardService` / `CursorSpendClient` / `GatewayBalanceClient` / `SecretStore` / `ServiceRuntime`。
+- `services.json` 查找顺序：`AISPACE_SERVICES_JSON` → 仓根或工作目录 `services.json` → 缺失时提示，可在维护弹窗新建或导入。
+- 贴边条 5 秒刷新（防重入）；服务面板 2 秒探测；日志 1.5 秒跟踪。
+- 关主窗口只隐藏；托盘「退出」只结束桌面进程，不停止本机服务。重开后按端口探测接管。
 
-> 依赖：本机需 .NET SDK 10；Node 服务需 Node ≥ 18.17。
+> 依赖：本机需 .NET SDK 10。桌面端不再需要 Node。
 
 ## API
 
@@ -118,11 +120,11 @@ dotnet run --project desktop-win
 
 ### 托盘「配置跟踪仓」（写 repos.yaml + 热重载）
 
-不必手改 yaml，也不用重启 Node：
+不必手改 yaml，也不用重启桌面进程：
 
 1. 右键托盘图标 → **配置跟踪仓…**（或点顶栏刷新后从托盘进入）。
 2. 弹窗里搜索 `owner/repo`（或描述），多选勾选；**已跟踪的仓默认已勾选**，取消勾选即移除。
-3. 点「保存」→ 壳调用 `PUT /api/repos`。
+3. 点「保存」→ 壳直连 `ReposYamlStore` 合并写回并热重载。
 
 服务端行为：
 
@@ -161,20 +163,12 @@ dotnet run --project desktop-win
 
 ## 桌面壳行为（desktop-win）
 
-- **托盘常驻，不占任务栏**：`ShowInTaskbar=false`，任务栏无本应用按钮；关窗只隐藏到托盘（进程与轮询继续），只有托盘「退出」才真正结束。
-- 托盘菜单：显示/隐藏看板、贴左边、贴右边、立即刷新、**配置跟踪仓…**、**密钥配置…**、开机自启（开关）、退出；左键点托盘图标 = 显示/隐藏。
-- **自由拖 + 近边才贴**：收起条与展开详情都能拖（按住空白处拖动）。松手时只有距工作区左/右边缘 **≤12 px** 才吸附贴边，否则保持浮动；离开边缘后不再被钉死。阈值在 `MainWindow.xaml.cs` 的 `SnapThreshold` 可调。
-- 显式钉边仍可用：顶栏两个小图标、右键菜单、托盘菜单「贴左边 / 贴右边」。贴边侧直角、内侧圆角；浮动时四角都圆。
-- 收起态：宽仍约 **40 px**，5 行轨道约占 140 px；底部是花费圆环（Cursor 总花费%，再加上每个网关 key 一个）。圆环多于 3 个时在这一条里滚动，窗口最多再高约 3 个圆环。
-- 展开态：**约 250×300 px**，左侧保留同一组 5 行竖排轨道（当前行高亮），右侧显示该状态的卡片（1–2 张可见，其余滚动）。顶栏第二行仍是 Cursor 花费三项，第三行是同一组圆环（横向排列）。
-- 点击同一行或窗口空白处收回；`Esc` 亦可收回。
-- 卡片：圆角 + 标题（`#编号 标题`）/ 仓库 · 相对时间（closed 项追加「已关闭」）/ 灰色结论 / 幽灵按钮「打开 GitHub」；点该按钮用系统浏览器打开原 Issue（点卡片本体不会开浏览器）。
-- 启动时探测本机 board HTTP；未起则拉起 `node --env-file-if-exists=.env server/index.js`（工作目录为仓根）；壳退出默认不杀 server。
-- **拉取结果会明确反映在顶栏**：成功显示 `已同步 · 刚刚`；拉取 / HTTP / 反序列化任一失败则显示 `拉取失败` 并标红（带上次成功时间），**不会**继续冒充已同步。失败时保留上一版列与卡片（避免闪空白），但顶栏始终反映真实状态。
-- **花费**：展开顶栏第二行仍是短文案 `Bot $34 · Cursor $73 · 限 $601`。Cursor 总花费（Bot + Cursor，含云端智能体）相对限额的百分比画成圆环，**收起和展开都显示**。每个已配置的网关 key 再加一个圆环（剩余 / 上限 / 已用% 在提示里）。圆环是壳里自绘的圆弧，不引图表库。花费或网关失败只让对应圆环 / 花费行标红，**不会**改写成「已同步」，也**不会**清掉看板列。
-- **密钥配置**：托盘菜单写入 `%LocalAppData%\WorkflowBoard\secrets.json`。文件是 `{ v, alg:"dpapi", blob }`，blob 用 Windows DPAPI（当前用户）加密，磁盘上看不到 Cursor 会话或网关 key。保存后壳 `POST /api/secrets/reload`（空 body）让服务重读。没有这个文件时，服务仍可读 `.env` 里的 `CURSOR_SESSION_TOKEN` / `SHOKZAI_KEYS`，Windows 上会在首次使用时迁进加密文件；文件一旦存在，就以文件为准。
-- `/api/board` 的 `linkedPRs` 是数字数组（如 `[62]`），`Models.cs` 用 `LinkedPrsConverter` 读取，同时容忍字符串写法；单个字段异常不会拖垮整板。
-- 开机自启写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WorkflowBoard`，只在托盘菜单里开关，不需要管理员权限。
+- **单一托盘**：打开主窗口、显示/隐藏贴边条、贴左/贴右、立即刷新、配置跟踪仓、密钥配置、开机自启、退出。
+- **贴边状态条**：常驻左/右边缘，无任务栏图标；可拖拽，距左右边缘 ≤12px 自动吸附。展示五列计数与服务运行概览（如 `3/10`）。点击打开合并主窗口。
+- **合并主窗口**：深色主题。顶栏含 Cursor 花费圆环、网关余额、`stale` 提示、服务概览、刷新、跟踪仓与密钥配置。Tab 切换工作流五列看板与端口服务三栏面板。
+- 关主窗口只隐藏回托盘；托盘「退出」不停止任何本机服务。
+- 密钥仍写入 `%LocalAppData%\WorkflowBoard\secrets.json`（DPAPI）。明文不进日志、界面异常或 CLI 输出。
+- 开机自启写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WorkflowBoard`。
 
 ### 状态配色（固定）
 
@@ -195,7 +189,11 @@ dotnet run --project desktop-win
 |------|------|
 | `repos.yaml` | 多仓配置：QE / PQE / 看板本仓 + `columns` 列定义 + wf label 约定 + `doneClosedDays` |
 | `server/` | 服务端：`index.js`(HTTP+路由+缓存+热重载) / `aggregate.js`(逐仓采集+closed 补充) / `github.js`(GitHub API，含可见仓列表) / `cursorSpend.js`(Dashboard Spending 代理) / `gatewayBalance.js`(shokzai `/key/info`) / `secrets.js`(DPAPI 密钥文件，明文不出响应) / `config.js`(配置+token+窗口天数) / `repos.js`(repos.yaml 合并写回) / `board.js`(归一化+分列) / `markdown.js`(正文解析) / `yaml.js`(解析 repos.yaml) |
-| `desktop-win/` | WPF 桌面壳：`MainWindow.xaml(.cs)`(窗口/拖拽/吸附/轨道/卡片/圆环布局) / `SpendRing.cs`+`SpendRingView.xaml`(自绘百分比圆环) / `SecretsWindow.xaml(.cs)`(托盘密钥配置) / `SecretStore.cs`(DPAPI) / `RepoPickerWindow.xaml(.cs)`(配置跟踪仓弹窗) / `RepoPickerViewModel.cs`(勾选状态机) / `TrayIcon.cs`(托盘图标与菜单) / `AutoStart.cs`(开机自启) / `Themes/Dark.xaml`(深色玻璃主题与控件模板) / `MainViewModel.cs`(状态与同步态) / `ColumnVm.cs`(列视图模型+状态配色) / `BoardClient.cs`(HTTP) / `LinkedPrsConverter.cs`(linkedPRs 容错) / `ServerProbe.cs`(探测+拉起 server) / `Models.cs`(DTO) |
+| `Core/` | .NET 10 核心类库：看板、花费/网关、密钥、服务引擎、CLI |
+| `Core.Tests/` | `dotnet test` 单元测试 |
+| `desktop-win/` | 统一 WPF 桌面端：托盘、贴边条、合并主窗口、服务维护弹窗 |
+| `pc.bat` | CLI 兼容入口，透传 `status / list / start / stop / restart` |
+| `services.example.json` | `services.json` 脱敏示例 |
 | `test/` | 单元测试 + 端到端聚合回归（`npm test`，node:test；`aggregate.test.js` 用本地 stub GitHub） |
 
 ## 开发约定
@@ -222,7 +220,8 @@ dotnet run --project desktop-win
 | `SHOKZAI_KEYS` | 否 | 首次迁移用的网关 key，格式 `名称=sk-…`，逗号分隔。托盘保存后以 DPAPI 文件为准 |
 | `SHOKZAI_ORIGIN` | 否 | 网关根地址，默认 `https://www.shokzai.com`（请求 `GET /key/info`） |
 | `WORKFLOW_BOARD_SECRETS_PATH` | 否 | 密钥文件路径，默认 `%LocalAppData%\WorkflowBoard\secrets.json`（测试用） |
-| `WORKFLOW_BOARD_URL` | 否 | 壳端 board 服务地址，默认 http://localhost:3000（壳自定义 PORT 时设置） |
+| `AISPACE_SERVICES_JSON` | 否 | 本机 `services.json` 路径；未设则查仓根 / 工作目录 |
+| `WORKFLOW_BOARD_ROOT` | 否 | 仓根目录覆盖 |
 
 `.env` / `.env.*` 已在 `.gitignore` 忽略（仅保留 `.env.example`）。**严禁提交真实 token**。
 
