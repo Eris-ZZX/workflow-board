@@ -22,6 +22,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     string _selectedRepo = "全部仓库";
     string _serviceFilter = "all";
     bool _showBoard = true;
+    bool _followLog = true;
+    string _logLineCountText = "0 行";
     SpendRingVm _cursorRing = SpendRings.CursorPlaceholder();
     ServiceCardVm? _selectedService;
 
@@ -73,6 +75,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged
             Raise(nameof(FilterStarting));
             Raise(nameof(FilterStopped));
             Raise(nameof(FilterError));
+            Raise(nameof(ServiceListTitle));
         }
     }
     public bool FilterAll => ServiceFilter == "all";
@@ -80,6 +83,31 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public bool FilterStarting => ServiceFilter == "starting";
     public bool FilterStopped => ServiceFilter == "stopped";
     public bool FilterError => ServiceFilter == "error";
+    public int FilterAllCount => Services.Count;
+    public int FilterRunningCount => Services.Count(s => s.KindKey == "running");
+    public int FilterStartingCount => Services.Count(s => s.KindKey == "starting");
+    public int FilterStoppedCount => Services.Count(s => s.KindKey == "stopped");
+    public int FilterErrorCount => Services.Count(s => s.KindKey == "error");
+    public string ServiceListTitle => ServiceFilter switch
+    {
+        "running" => "运行中",
+        "starting" => "启动中",
+        "stopped" => "已停止",
+        "error" => "异常",
+        _ => "服务列表",
+    };
+    public string ServiceListSummary
+    {
+        get
+        {
+            var running = FilterRunningCount;
+            return Services.Count == 0 ? "0/0 运行中" : $"{running}/{Services.Count} 运行中";
+        }
+    }
+    public bool FollowLog { get => _followLog; set => Set(ref _followLog, value); }
+    public string LogLineCountText { get => _logLineCountText; private set => Set(ref _logLineCountText, value); }
+
+    public void NotifyLogChanged() => LogLineCountText = LogLines.Count + " 行";
 
     public string? SelectedServiceKey
     {
@@ -190,6 +218,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         ServiceSummaryText = infos.Count == 0 ? "服务 0/0" : $"服务 {running}/{infos.Count} 运行中";
         ServicesHint = hint;
         ApplyServiceFilter();
+        RaiseFilterCounts();
         if (selected != null && Services.All(s => s.Key != selected))
             SelectedServiceKey = Services.FirstOrDefault()?.Key;
         else
@@ -207,6 +236,18 @@ public sealed class ShellViewModel : INotifyPropertyChanged
             if (ServiceFilter == "all" || card.KindKey == ServiceFilter)
                 VisibleServices.Add(card);
         }
+        Raise(nameof(ServiceListTitle));
+        Raise(nameof(ServiceListSummary));
+    }
+
+    void RaiseFilterCounts()
+    {
+        Raise(nameof(FilterAllCount));
+        Raise(nameof(FilterRunningCount));
+        Raise(nameof(FilterStartingCount));
+        Raise(nameof(FilterStoppedCount));
+        Raise(nameof(FilterErrorCount));
+        Raise(nameof(ServiceListSummary));
     }
 
     public int Count(string columnKey) =>
@@ -351,7 +392,9 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
     public string Key { get; init; } = "";
     public string Name { get; init; } = "";
     public string Group { get; init; } = "";
+    public int Port { get; init; }
     public string PortText { get; init; } = "";
+    public string PortLabel => Port > 0 ? ":" + Port : "";
     public string PidText { get; init; } = "";
     public string DepsText { get; init; } = "";
     public string FailReason { get; init; } = "";
@@ -363,6 +406,20 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
     public Brush CardBackground { get; init; } = M3Brushes.Card;
     public bool HasFail => !string.IsNullOrWhiteSpace(FailReason);
     public bool IsRunning => KindKey == "running";
+    public bool CanStart => KindKey is "stopped" or "error";
+    public bool ShowRestart => KindKey is "running" or "starting";
+    public bool CanRestart => KindKey == "running";
+    public bool CanStop => KindKey is "running" or "starting";
+    public bool CanOpen => Port > 0;
+    public string StatusHint
+    {
+        get
+        {
+            if (HasFail) return FailReason;
+            if (KindKey == "starting") return "启动中";
+            return Name + (Port > 0 ? " :" + Port : "");
+        }
+    }
     public bool IsSelected
     {
         get => _isSelected;
@@ -388,6 +445,7 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
             Key = info.Key,
             Name = string.IsNullOrWhiteSpace(info.Name) ? info.Key : info.Name,
             Group = def?.Group ?? "",
+            Port = info.Port,
             PortText = info.Port > 0 ? info.Port.ToString() : "—",
             PidText = info.Pid > 0 ? info.Pid.ToString() : "—",
             DepsText = info.Deps.Count == 0 ? "无依赖" : string.Join(", ", info.Deps),
@@ -408,10 +466,10 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
             },
             DotBrush = kind switch
             {
-                ServiceKind.Running => M3Brushes.OnDone,
-                ServiceKind.Starting => M3Brushes.OnReview,
-                ServiceKind.Error => M3Brushes.OnBlocked,
-                _ => M3Brushes.Outline,
+                ServiceKind.Running => M3Brushes.DotRunning,
+                ServiceKind.Starting => M3Brushes.DotStarting,
+                ServiceKind.Error => M3Brushes.DotError,
+                _ => M3Brushes.DotStopped,
             },
             StatusBackground = kind switch
             {
@@ -453,6 +511,10 @@ internal static class M3Brushes
     public static readonly Brush OnDone = Freeze("#0A3818");
     public static readonly Brush BlockedContainer = Freeze("#F9DEDC");
     public static readonly Brush OnBlocked = Freeze("#8C1D18");
+    public static readonly Brush DotRunning = Freeze("#188038");
+    public static readonly Brush DotStarting = Freeze("#E37400");
+    public static readonly Brush DotStopped = Freeze("#74777F");
+    public static readonly Brush DotError = Freeze("#B3261E");
 
     static Brush Freeze(string hex)
     {

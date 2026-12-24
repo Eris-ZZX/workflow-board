@@ -23,6 +23,10 @@
     <Color x:Key="M3OnDoneColor">#0A3818</Color>
     <Color x:Key="M3BlockedContainerColor">#F9DEDC</Color>
     <Color x:Key="M3OnBlockedColor">#8C1D18</Color>
+    <Color x:Key="M3DotRunningColor">#188038</Color>
+    <Color x:Key="M3DotStartingColor">#E37400</Color>
+    <Color x:Key="M3DotStoppedColor">#74777F</Color>
+    <Color x:Key="M3DotErrorColor">#B3261E</Color>
 
     <SolidColorBrush x:Key="M3Surface" Color="{StaticResource M3SurfaceColor}" />
     <SolidColorBrush x:Key="M3Tonal" Color="{StaticResource M3TonalColor}" />
@@ -45,6 +49,10 @@
     <SolidColorBrush x:Key="M3OnDone" Color="{StaticResource M3OnDoneColor}" />
     <SolidColorBrush x:Key="M3BlockedContainer" Color="{StaticResource M3BlockedContainerColor}" />
     <SolidColorBrush x:Key="M3OnBlocked" Color="{StaticResource M3OnBlockedColor}" />
+    <SolidColorBrush x:Key="M3DotRunning" Color="{StaticResource M3DotRunningColor}" />
+    <SolidColorBrush x:Key="M3DotStarting" Color="{StaticResource M3DotStartingColor}" />
+    <SolidColorBrush x:Key="M3DotStopped" Color="{StaticResource M3DotStoppedColor}" />
+    <SolidColorBrush x:Key="M3DotError" Color="{StaticResource M3DotErrorColor}" />
     <SolidColorBrush x:Key="M3Hover" Color="#140B57D0" />
     <SolidColorBrush x:Key="M3Pressed" Color="#240B57D0" />
     <SolidColorBrush x:Key="M3DisabledFill" Color="#1F1B1B1F" />
@@ -158,6 +166,32 @@
         </Setter>
     </Style>
 
+    <Style x:Key="M3CompactIconButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource M3OnSurfaceVariant}" />
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="FontFamily" Value="{StaticResource M3Font}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="14">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource M3Tonal}" />
+                            <Setter Property="Foreground" Value="{StaticResource M3OnSurface}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="M3IconButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource M3OnSurfaceVariant}" />
@@ -187,20 +221,133 @@
         </Setter>
     </Style>
 
-    <Style x:Key="M3FilterChip" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource M3Tonal}" />
-        <Setter Property="Foreground" Value="{StaticResource M3OnSurfaceVariant}" />
+    <Style x:Key="M3SideFilter" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource M3OnSurface}" />
         <Setter Property="FontFamily" Value="{StaticResource M3Font}" />
-        <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="Padding" Value="12,6" />
-        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="Margin" Value="0,0,0,2" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                            CornerRadius="16" Padding="{TemplateBinding Padding}">
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource M3Tonal}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="M3SideFilterSelected" TargetType="Button" BasedOn="{StaticResource M3SideFilter}">
+        <Setter Property="Background" Value="{StaticResource M3PrimaryContainer}" />
+        <Setter Property="Foreground" Value="{StaticResource M3OnPrimaryContainer}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="M3SideAction" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource M3Tonal}" />
+        <Setter Property="Foreground" Value="{StaticResource M3OnSurface}" />
+        <Setter Property="FontFamily" Value="{StaticResource M3Font}" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Height" Value="27" />
+        <Setter Property="Margin" Value="0,0,0,5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            CornerRadius="6" Padding="6,0">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource M3PrimaryContainer}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="M3RowFilledButton" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource M3Primary}" />
+        <Setter Property="Foreground" Value="{StaticResource M3OnPrimary}" />
+        <Setter Property="FontFamily" Value="{StaticResource M3Font}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="21" />
+        <Setter Property="Margin" Value="3,0,0,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.9" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="M3RowOutlinedButton" TargetType="Button" BasedOn="{StaticResource M3RowFilledButton}">
+        <Setter Property="Background" Value="{StaticResource M3Card}" />
+        <Setter Property="Foreground" Value="{StaticResource M3Primary}" />
+        <Setter Property="BorderBrush" Value="{StaticResource M3OutlineVariant}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource M3Tonal}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="M3LogAction" TargetType="Button">
+        <Setter Property="Background" Value="{StaticResource M3Tonal}" />
+        <Setter Property="Foreground" Value="{StaticResource M3OnSurfaceVariant}" />
+        <Setter Property="FontFamily" Value="{StaticResource M3Font}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="Margin" Value="4,0,0,0" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4"
+                            Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -214,7 +361,7 @@
         </Setter>
     </Style>
 
-    <Style x:Key="M3FilterChipSelected" TargetType="Button" BasedOn="{StaticResource M3FilterChip}">
+    <Style x:Key="M3LogActionOn" TargetType="Button" BasedOn="{StaticResource M3LogAction}">
         <Setter Property="Background" Value="{StaticResource M3PrimaryContainer}" />
         <Setter Property="Foreground" Value="{StaticResource M3OnPrimaryContainer}" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -224,8 +371,8 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{StaticResource M3OnSurfaceVariant}" />
         <Setter Property="FontFamily" Value="{StaticResource M3Font}" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="Padding" Value="16,6" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Padding" Value="12,4" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">

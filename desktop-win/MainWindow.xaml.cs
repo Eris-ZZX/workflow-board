@@ -76,11 +76,12 @@ public partial class MainWindow : Window
     {
         BoardTabButton.Style = (Style)FindResource(_vm.ShowBoard ? "M3PillTabSelected" : "M3PillTab");
         ServicesTabButton.Style = (Style)FindResource(_vm.ShowServices ? "M3PillTabSelected" : "M3PillTab");
-        FilterAllButton.Style = (Style)FindResource(_vm.FilterAll ? "M3FilterChipSelected" : "M3FilterChip");
-        FilterRunningButton.Style = (Style)FindResource(_vm.FilterRunning ? "M3FilterChipSelected" : "M3FilterChip");
-        FilterStartingButton.Style = (Style)FindResource(_vm.FilterStarting ? "M3FilterChipSelected" : "M3FilterChip");
-        FilterStoppedButton.Style = (Style)FindResource(_vm.FilterStopped ? "M3FilterChipSelected" : "M3FilterChip");
-        FilterErrorButton.Style = (Style)FindResource(_vm.FilterError ? "M3FilterChipSelected" : "M3FilterChip");
+        FilterAllButton.Style = (Style)FindResource(_vm.FilterAll ? "M3SideFilterSelected" : "M3SideFilter");
+        FilterRunningButton.Style = (Style)FindResource(_vm.FilterRunning ? "M3SideFilterSelected" : "M3SideFilter");
+        FilterStartingButton.Style = (Style)FindResource(_vm.FilterStarting ? "M3SideFilterSelected" : "M3SideFilter");
+        FilterStoppedButton.Style = (Style)FindResource(_vm.FilterStopped ? "M3SideFilterSelected" : "M3SideFilter");
+        FilterErrorButton.Style = (Style)FindResource(_vm.FilterError ? "M3SideFilterSelected" : "M3SideFilter");
+        FollowLogButton.Style = (Style)FindResource(_vm.FollowLog ? "M3LogActionOn" : "M3LogAction");
     }
 
     internal void OpenRepoPicker()
@@ -169,6 +170,7 @@ public partial class MainWindow : Window
             if (string.IsNullOrEmpty(key))
             {
                 _vm.LogLines.Clear();
+                _vm.NotifyLogChanged();
                 return;
             }
             var path = Path.Combine(_host.ServicesRoot, "logs", key + ".log");
@@ -180,6 +182,7 @@ public partial class MainWindow : Window
                     _vm.LogLines.Add(new LogLineVm { Text = "尚无日志文件 logs/" + key + ".log" });
                     _lastLogKey = key;
                     _lastLogLength = -1;
+                    _vm.NotifyLogChanged();
                 }
                 return;
             }
@@ -205,12 +208,14 @@ public partial class MainWindow : Window
                     IsError = IsErrorLine(line),
                 });
             }
-            LogScroll.ScrollToEnd();
+            _vm.NotifyLogChanged();
+            if (_vm.FollowLog) LogScroll.ScrollToEnd();
         }
         catch (Exception ex)
         {
             _vm.LogLines.Clear();
             _vm.LogLines.Add(new LogLineVm { Text = "日志读取失败：" + SafeMessage(ex), IsError = true });
+            _vm.NotifyLogChanged();
         }
         finally
         {
@@ -263,38 +268,79 @@ public partial class MainWindow : Window
         RefreshServices();
     }
 
-    void StartSelected_Click(object sender, RoutedEventArgs e)
+    void StartRow_Click(object sender, RoutedEventArgs e)
     {
-        var key = _vm.SelectedServiceKey;
-        if (string.IsNullOrEmpty(key)) return;
+        if (!TrySelectRow(sender, out var key)) return;
         _host.Services.StartWithDeps(key);
         RefreshServices();
+        e.Handled = true;
     }
 
-    void StopSelected_Click(object sender, RoutedEventArgs e)
+    void StopRow_Click(object sender, RoutedEventArgs e)
     {
-        var key = _vm.SelectedServiceKey;
-        if (string.IsNullOrEmpty(key)) return;
+        if (!TrySelectRow(sender, out var key)) return;
         _host.Services.StopWithDependents(key);
         RefreshServices();
+        e.Handled = true;
     }
 
-    void RestartSelected_Click(object sender, RoutedEventArgs e)
+    void RestartRow_Click(object sender, RoutedEventArgs e)
     {
-        var key = _vm.SelectedServiceKey;
-        if (string.IsNullOrEmpty(key)) return;
+        if (!TrySelectRow(sender, out var key)) return;
         _host.Services.RestartWithDeps(key);
         RefreshServices();
+        e.Handled = true;
+    }
+
+    void OpenRow_Click(object sender, RoutedEventArgs e)
+    {
+        if (!TrySelectRow(sender, out var key)) return;
+        var card = _vm.Services.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+        if (card is null || card.Port <= 0) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo("http://127.0.0.1:" + card.Port) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "无法打开浏览器：" + SafeMessage(ex), "Workflow Board",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        e.Handled = true;
+    }
+
+    bool TrySelectRow(object sender, out string key)
+    {
+        key = "";
+        if (sender is not FrameworkElement { Tag: string tag } || string.IsNullOrWhiteSpace(tag))
+            return false;
+        key = tag;
+        _vm.SelectedServiceKey = key;
+        _lastLogKey = "";
+        RefreshLog();
+        return true;
     }
 
     void ServiceCard_Click(object sender, MouseButtonEventArgs e)
     {
+        if (e.OriginalSource is DependencyObject source && FindAncestor<Button>(source) != null)
+            return;
         if (sender is FrameworkElement { Tag: string key })
         {
             _vm.SelectedServiceKey = key;
             _lastLogKey = "";
             RefreshLog();
         }
+    }
+
+    static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
+    {
+        while (current != null)
+        {
+            if (current is T match) return match;
+            current = System.Windows.Media.VisualTreeHelper.GetParent(current);
+        }
+        return null;
     }
 
     void IssueCard_Click(object sender, MouseButtonEventArgs e)
@@ -313,38 +359,17 @@ public partial class MainWindow : Window
         }
     }
 
-    void CopyLog_Click(object sender, RoutedEventArgs e)
+    void FollowLog_Click(object sender, RoutedEventArgs e)
     {
-        var text = string.Join(Environment.NewLine, _vm.LogLines.Select(l => l.Text));
-        try { Clipboard.SetText(text); }
-        catch { /* clipboard can fail if locked */ }
-    }
-
-    void OpenLogDir_Click(object sender, RoutedEventArgs e)
-    {
-        var dir = Path.Combine(_host.ServicesRoot, "logs");
-        try
-        {
-            Directory.CreateDirectory(dir);
-            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, "无法打开日志目录：" + SafeMessage(ex), "Workflow Board",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+        _vm.FollowLog = !_vm.FollowLog;
+        SyncChrome();
+        if (_vm.FollowLog) LogScroll.ScrollToEnd();
     }
 
     void ClearLog_Click(object sender, RoutedEventArgs e)
     {
         _vm.LogLines.Clear();
-    }
-
-    void ReloadLog_Click(object sender, RoutedEventArgs e)
-    {
-        _lastLogKey = "";
-        _lastLogLength = -1;
-        RefreshLog();
+        _vm.NotifyLogChanged();
     }
 
     static bool IsErrorLine(string line)
