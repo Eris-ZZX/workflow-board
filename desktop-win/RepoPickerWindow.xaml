@@ -3,24 +3,28 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WorkflowBoard"
         Title="配置跟踪仓"
-        Width="440" Height="520"
+        Width="480" Height="580"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="11"
-        TextOptions.TextFormattingMode="Display">
+        FontFamily="{StaticResource M3Font}" FontSize="13"
+        TextOptions.TextFormattingMode="Display"
+        KeyDown="Window_KeyDown"
+        PreviewMouseWheel="Window_PreviewMouseWheel">
 
     <Window.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVis" />
         <local:EmptyToVisibilityConverter x:Key="EmptyToVisibility" />
     </Window.Resources>
 
-    <!-- 深色玻璃外壳（与贴边看板同一套色板 / 圆角） -->
-    <Border Background="{StaticResource ShellBg}"
-            BorderBrush="{StaticResource ShellStroke}" BorderThickness="1"
-            CornerRadius="10">
-        <Grid Margin="14,12,14,12">
+    <Border Background="{StaticResource M3Surface}"
+            BorderBrush="{StaticResource M3Hairline}" BorderThickness="1"
+            CornerRadius="20">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="2" Opacity="0.14" Color="#1B1B1F" />
+        </Border.Effect>
+        <Grid Margin="20,16,20,16">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -30,109 +34,85 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <!-- 标题栏（按住可拖动窗口） -->
-            <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,10"
+            <DockPanel Grid.Row="0" LastChildFill="False" Margin="0,0,0,14"
                        Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
-                <TextBlock Text="配置跟踪仓" FontSize="13" FontWeight="SemiBold"
-                           VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}" />
-                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}"
-                        Click="Close_Click" ToolTip="关闭 (Esc)">
-                    <Path Width="7" Height="7" Stretch="Fill" StrokeThickness="1.3"
-                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
-                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                          Data="M0,0 L7,7 M7,0 L0,7" />
-                </Button>
+                <TextBlock Text="配置跟踪仓" FontSize="18" FontWeight="SemiBold"
+                           VerticalAlignment="Center" Foreground="{StaticResource M3OnSurface}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource M3IconButton}"
+                        Click="Close_Click" ToolTip="关闭 (Esc)" Content="✕" />
             </DockPanel>
 
-            <!-- 搜索框 -->
-            <Grid Grid.Row="1" Margin="0,0,0,8">
-                <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardStroke}"
-                        BorderThickness="1" CornerRadius="6" Padding="8,0">
-                    <Grid>
-                        <TextBox x:Name="SearchBox"
-                                 Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=350}"
-                                 Background="Transparent" BorderThickness="0"
-                                 Foreground="{StaticResource TextPrimary}" CaretBrush="{StaticResource TextPrimary}"
-                                 FontSize="11" Padding="0,6" VerticalContentAlignment="Center"
-                                 KeyDown="SearchBox_KeyDown" />
-                        <TextBlock Text="搜索 owner/repo 或描述…" FontSize="11" Padding="1,0"
-                                   VerticalAlignment="Center" IsHitTestVisible="False"
-                                   Foreground="{StaticResource TextMuted}"
-                                   Visibility="{Binding Query, Converter={StaticResource EmptyToVisibility}}" />
-                    </Grid>
-                </Border>
+            <Grid Grid.Row="1" Margin="0,0,0,12">
+                <TextBox x:Name="SearchBox"
+                         Text="{Binding Query, UpdateSourceTrigger=PropertyChanged, Delay=350}"
+                         KeyDown="SearchBox_KeyDown" />
+                <TextBlock Text="搜索 owner/repo 或描述…" FontSize="13" Margin="12,0,0,0"
+                           VerticalAlignment="Center" IsHitTestVisible="False"
+                           Foreground="{StaticResource M3Outline}"
+                           Visibility="{Binding Query, Converter={StaticResource EmptyToVisibility}}" />
             </Grid>
 
-            <!-- 多选列表 -->
-            <Grid Grid.Row="2">
-                <Border Background="{StaticResource CardBg}" BorderBrush="{StaticResource CardStroke}"
-                        BorderThickness="1" CornerRadius="8">
+            <Border Grid.Row="2" Background="{StaticResource M3Tonal}" CornerRadius="16" Padding="8">
+                <Grid>
                     <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled" Padding="4">
-                        <ScrollViewer.Resources>
-                            <Style TargetType="ScrollBar" BasedOn="{StaticResource ThinScrollBar}" />
-                        </ScrollViewer.Resources>
+                                  HorizontalScrollBarVisibility="Disabled">
                         <ItemsControl x:Name="RepoList" ItemsSource="{Binding Items}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
                                               ToolTip="{Binding ToolTipText}"
-                                              Style="{StaticResource RepoPickCheckBox}">
+                                              Margin="4,3" Padding="4">
                                         <StackPanel>
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock Text="{Binding FullName}" FontSize="11.5"
+                                                <TextBlock Text="{Binding FullName}" FontSize="13.5"
                                                            FontWeight="SemiBold"
-                                                           Foreground="{StaticResource TextPrimary}"
-                                                           TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Badges}" FontSize="9"
-                                                           Margin="6,1,0,0" VerticalAlignment="Center"
-                                                           Foreground="{StaticResource AccentSoft}" />
+                                                           Foreground="{StaticResource M3OnSurface}"
+                                                           TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Badges}" FontSize="12"
+                                                           Margin="8,1,0,0" VerticalAlignment="Center"
+                                                           Foreground="{StaticResource M3Primary}" />
                                             </StackPanel>
-                                            <TextBlock Text="{Binding MetaText}" FontSize="9"
-                                                       Foreground="{StaticResource TextMuted}"
-                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding MetaText}" FontSize="12"
+                                                       Foreground="{StaticResource M3OnSurfaceVariant}"
+                                                       TextWrapping="Wrap" />
                                         </StackPanel>
                                     </CheckBox>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                </Border>
 
-                <!-- 加载中 / 空态 -->
-                <TextBlock Text="加载中…" FontSize="10" Foreground="{StaticResource TextMuted}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
-                <TextBlock Text="没有匹配的仓库" FontSize="10" Foreground="{StaticResource TextMuted}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           IsHitTestVisible="False"
-                           Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
-            </Grid>
+                    <TextBlock Text="加载中…" FontSize="13" Foreground="{StaticResource M3Outline}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}" />
+                    <TextBlock Text="没有匹配的仓库" FontSize="13" Foreground="{StaticResource M3Outline}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsHitTestVisible="False"
+                               Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}" />
+                </Grid>
+            </Border>
 
-            <!-- 状态行：计数 + 加载更多 -->
-            <DockPanel Grid.Row="3" Margin="0,7,0,0" LastChildFill="False">
-                <TextBlock Text="{Binding Status}" FontSize="9.5" VerticalAlignment="Center"
-                           Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" />
-                <Button DockPanel.Dock="Right" Content="加载更多" Style="{StaticResource GhostButton}"
+            <DockPanel Grid.Row="3" Margin="0,10,0,0" LastChildFill="False">
+                <TextBlock Text="{Binding Status}" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{StaticResource M3OnSurfaceVariant}" TextWrapping="Wrap" />
+                <Button DockPanel.Dock="Right" Content="加载更多" Style="{StaticResource M3TonalButton}"
                         Click="LoadMore_Click" IsEnabled="{Binding CanLoadMore}"
                         Visibility="{Binding HasMore, Converter={StaticResource BoolToVis}}" />
             </DockPanel>
 
-            <!-- 错误行 -->
-            <Border Grid.Row="4" Margin="0,8,0,0" Padding="8,6" CornerRadius="6"
-                    Background="#22FF7B70" BorderBrush="#55FF7B70" BorderThickness="1"
+            <Border Grid.Row="4" Margin="0,10,0,0" Padding="12,8" CornerRadius="16"
+                    Background="{StaticResource M3BlockedContainer}"
                     Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="{Binding ErrorText}" FontSize="10" TextWrapping="Wrap"
-                           Foreground="{StaticResource DangerBrush}" />
+                <TextBlock Text="{Binding ErrorText}" FontSize="12.5" TextWrapping="Wrap"
+                           Foreground="{StaticResource M3OnBlocked}" />
             </Border>
 
-            <!-- 底部按钮 -->
-            <DockPanel Grid.Row="5" Margin="0,12,0,0" LastChildFill="False">
+            <DockPanel Grid.Row="5" Margin="0,16,0,0" LastChildFill="False">
                 <Button DockPanel.Dock="Right" Content="{Binding SaveText}"
-                        Style="{StaticResource PrimaryButton}" Click="Save_Click"
+                        Style="{StaticResource M3FilledButton}" Click="Save_Click"
                         IsEnabled="{Binding CanSave}" />
                 <Button DockPanel.Dock="Right" Content="取消" Margin="0,0,8,0"
-                        Style="{StaticResource GhostButton}" Click="Close_Click" />
+                        Style="{StaticResource M3OutlinedButton}" Click="Close_Click" />
             </DockPanel>
         </Grid>
     </Border>

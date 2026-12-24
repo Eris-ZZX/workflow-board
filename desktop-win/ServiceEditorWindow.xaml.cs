@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using Microsoft.Win32;
 using WorkflowBoard.Core.Services;
 
@@ -18,6 +21,7 @@ public partial class ServiceEditorWindow : Window
         _host = host;
         ServiceList.ItemsSource = _items;
         LoadFromDisk();
+        SourceInitialized += (_, _) => NativeMethods.ApplyLightChrome(new WindowInteropHelper(this).Handle);
     }
 
     void LoadFromDisk()
@@ -25,9 +29,10 @@ public partial class ServiceEditorWindow : Window
         _items.Clear();
         foreach (var def in _host.Services.Load())
             _items.Add(Clone(def));
-        HintText.Text = _host.ServicesLocation.Exists
+        SetHint(_host.ServicesLocation.Exists
             ? "保存将原子写回 " + _host.ServicesLocation.Path
-            : _host.ServicesHint;
+            : _host.ServicesHint);
+        SyncEmptyHint();
         if (_items.Count > 0) ServiceList.SelectedIndex = 0;
     }
 
@@ -44,6 +49,7 @@ public partial class ServiceEditorWindow : Window
         var def = new ServiceDef { Key = "service-" + (_items.Count + 1), Name = "新服务" };
         _items.Add(def);
         ServiceList.SelectedItem = def;
+        SyncEmptyHint();
     }
 
     void Delete_Click(object sender, RoutedEventArgs e)
@@ -53,6 +59,7 @@ public partial class ServiceEditorWindow : Window
         _current = null;
         _items.Remove(gone);
         Bind(null);
+        SyncEmptyHint();
         if (_items.Count > 0) ServiceList.SelectedIndex = 0;
     }
 
@@ -69,12 +76,13 @@ public partial class ServiceEditorWindow : Window
             var loaded = new ServiceConfig().Load(dlg.FileName);
             _items.Clear();
             foreach (var def in loaded) _items.Add(Clone(def));
-            HintText.Text = "已导入，点击保存后写入本机 services.json";
+            SetHint("已导入，点击保存后写入本机 services.json", success: true);
+            SyncEmptyHint();
             if (_items.Count > 0) ServiceList.SelectedIndex = 0;
         }
         catch (Exception ex)
         {
-            HintText.Text = "导入失败：" + ex.Message;
+            SetHint("导入失败：" + ex.Message, error: true);
         }
     }
 
@@ -85,15 +93,53 @@ public partial class ServiceEditorWindow : Window
         {
             var path = _host.ServicesLocation.Path;
             ServiceConfigWriter.Save(path, _items.ToList());
-            HintText.Text = "已保存";
+            SetHint("已保存", success: true);
         }
         catch (Exception ex)
         {
-            HintText.Text = "保存失败：" + ex.Message;
+            SetHint("保存失败：" + ex.Message, error: true);
         }
     }
 
     void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    void Window_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Close();
+            return;
+        }
+        if (e.Key != Key.Enter) return;
+        if (Keyboard.FocusedElement is TextBox { AcceptsReturn: true }) return;
+        e.Handled = true;
+        Save_Click(this, new RoutedEventArgs());
+    }
+
+    void SyncEmptyHint()
+    {
+        EmptyListHint.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void SetHint(string text, bool error = false, bool success = false)
+    {
+        HintText.Text = text;
+        if (error)
+        {
+            HintCapsule.Background = (Brush)FindResource("M3BlockedContainer");
+            HintText.Foreground = (Brush)FindResource("M3OnBlocked");
+            return;
+        }
+        if (success)
+        {
+            HintCapsule.Background = (Brush)FindResource("M3DoneContainer");
+            HintText.Foreground = (Brush)FindResource("M3OnDone");
+            return;
+        }
+        HintCapsule.Background = (Brush)FindResource("M3Card");
+        HintText.Foreground = (Brush)FindResource("M3OnSurfaceVariant");
+    }
 
     void Bind(ServiceDef? def)
     {

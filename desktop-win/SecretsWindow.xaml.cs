@@ -3,6 +3,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using WorkflowBoard.Core.Secrets;
 
 namespace WorkflowBoard;
@@ -28,6 +30,7 @@ public partial class SecretsWindow : Window
         _onSaved = onSaved;
         KeyList.ItemsSource = _keys;
         Loaded += async (_, _) => await LoadSecretsAsync();
+        SourceInitialized += (_, _) => NativeMethods.ApplyLightChrome(new WindowInteropHelper(this).Handle);
     }
 
     public bool Saved { get; private set; }
@@ -54,18 +57,18 @@ public partial class SecretsWindow : Window
                 });
             }
             if (_keys.Count == 0) _keys.Add(new GatewayKeyDraft());
-            StatusText.Text = _fromEnv
+            SetStatus(_fromEnv
                 ? "已从 .env 读入。保存后写入本机加密文件，之后以该文件为准。"
-                : "密钥只存在这台电脑的用户目录，加密保存，不会出现在日志或接口明文里。";
+                : "密钥只存在这台电脑的用户目录，加密保存，不会出现在日志或接口明文里。");
         }
         catch (SecretStoreException ex)
         {
-            StatusText.Text = ex.Message;
+            SetStatus(ex.Message, error: true);
             SaveButton.IsEnabled = false;
         }
         catch (Exception)
         {
-            StatusText.Text = "本机密钥无法读取";
+            SetStatus("本机密钥无法读取", error: true);
             SaveButton.IsEnabled = false;
         }
     }
@@ -74,7 +77,7 @@ public partial class SecretsWindow : Window
     {
         if (_keys.Count >= MaxKeys)
         {
-            StatusText.Text = "最多 12 个网关密钥";
+            SetStatus("最多 12 个网关密钥", error: true);
             return;
         }
         _keys.Add(new GatewayKeyDraft());
@@ -122,7 +125,7 @@ public partial class SecretsWindow : Window
             : (typed.Length > 0 ? typed : _existingCursor);
         if (token.Contains('\r') || token.Contains('\n'))
         {
-            StatusText.Text = "Cursor 会话不能含换行";
+            SetStatus("Cursor 会话不能含换行", error: true);
             return;
         }
 
@@ -135,12 +138,12 @@ public partial class SecretsWindow : Window
             if (key.Length == 0 && name.Length == 0) continue;
             if (key.Length == 0)
             {
-                StatusText.Text = "网关密钥不能为空";
+                SetStatus("网关密钥不能为空", error: true);
                 return;
             }
             if (key.Contains('\r') || key.Contains('\n') || key.Contains('\0'))
             {
-                StatusText.Text = "密钥不能含换行";
+                SetStatus("密钥不能含换行", error: true);
                 return;
             }
             if (name.Length == 0) name = "网关" + (++auto);
@@ -154,7 +157,7 @@ public partial class SecretsWindow : Window
         }
         if (keys.Count > MaxKeys)
         {
-            StatusText.Text = "最多 12 个网关密钥";
+            SetStatus("最多 12 个网关密钥", error: true);
             return;
         }
 
@@ -170,12 +173,12 @@ public partial class SecretsWindow : Window
         }
         catch (SecretStoreException ex)
         {
-            StatusText.Text = ex.Message;
+            SetStatus(ex.Message, error: true);
             return;
         }
         catch (Exception)
         {
-            StatusText.Text = "本机密钥无法写入";
+            SetStatus("本机密钥无法写入", error: true);
             return;
         }
 
@@ -202,9 +205,33 @@ public partial class SecretsWindow : Window
 
     void Window_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape) return;
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Close();
+            return;
+        }
+        if (e.Key == Key.Enter && SaveButton.IsEnabled)
+        {
+            e.Handled = true;
+            Save_Click(SaveButton, new RoutedEventArgs());
+        }
+    }
+
+    void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled) return;
+        var scroll = FindVisualChildren<ScrollViewer>(this).FirstOrDefault();
+        if (scroll is null || scroll.IsMouseOver) return;
+        scroll.ScrollToVerticalOffset(scroll.VerticalOffset - e.Delta);
         e.Handled = true;
-        Close();
+    }
+
+    void SetStatus(string text, bool error = false)
+    {
+        StatusText.Text = text;
+        StatusCapsule.Background = (Brush)FindResource(error ? "M3BlockedContainer" : "M3Tonal");
+        StatusText.Foreground = (Brush)FindResource(error ? "M3OnBlocked" : "M3OnSurfaceVariant");
     }
 }
 
