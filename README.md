@@ -155,7 +155,7 @@ pc.bat restart <key或name>
 
 - **单一托盘**：打开主窗口、显示/隐藏贴边条、贴左/贴右、立即刷新、切换浅色/深色主题、配置跟踪仓、密钥配置、开机自启、退出
 - **贴边状态条**：40px 窄条，常驻左/右边缘，无任务栏图标；可拖拽，距左右边缘 ≤12px 自动吸附。上半部六态计数轨道，下半部花费圆环。点击某一状态打开主窗口并选中对应列
-- **合并主窗口**：1020×560，浅色 / 深色玻璃可实时切换并写入 `%LocalAppData%\WorkflowBoard\ui-settings.json`。顶栏为分段 Tab、同步状态、微型花费与细线图标。工作流看板为左侧六态轨道 + 右侧卡片列表；端口服务保持三栏面板
+- **合并主窗口**：1020×560，Google Material 3 浅色 / 深色可实时切换并写入 `%LocalAppData%\WorkflowBoard\ui-settings.json`。顶栏为分段 Tab、同步状态、微型花费与细线图标。工作流看板为左侧六态轨道 + 右侧卡片列表；端口服务保持三栏面板
 - 密钥写入 `%LocalAppData%\WorkflowBoard\secrets.json`（DPAPI）
 - 开机自启写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WorkflowBoard`
 
@@ -163,12 +163,12 @@ pc.bat restart <key或name>
 
 | 状态 | 标签 | 颜色 |
 |------|------|------|
-| backlog | 待开工 | `#8E929F` |
-| doing | 开发中 | `#3B82F6` |
-| review | 待审查 | `#F59E0B` |
-| reviewed | 待验收 | `#8B5CF6` |
-| blocked | 阻塞 | `#EF4444` |
-| done | 已完成 | `#10B981` |
+| backlog | 待开工 | `#2E3036` / `#E1E2EC` |
+| doing | 开发中 | `#041E49` / `#D3E3FD` |
+| review | 待审查 | `#452B00` / `#FFDDB3` |
+| reviewed | 待验收 | `#381E72` / `#E8DEF8` |
+| blocked | 阻塞 | `#8C1D18` / `#F9DEDC` |
+| done | 已完成 | `#0A3818` / `#C4EED0` |
 
 ## 目录
 

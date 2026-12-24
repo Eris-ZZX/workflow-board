@@ -23,24 +23,21 @@
     </Window.ContextMenu>
     <Border x:Name="Shell" Background="{DynamicResource UiEdgeBg}"
             BorderBrush="{DynamicResource UiEdgeStroke}" BorderThickness="1"
-            CornerRadius="10,0,0,10" Padding="3,6">
+            CornerRadius="14,0,0,14" Padding="3,6">
         <StackPanel>
             <ItemsControl ItemsSource="{Binding Columns}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Style="{StaticResource UiRailRow}" Tag="{Binding Key}"
-                                Click="RailRow_Click" Padding="0" Margin="0,0,0,1" Height="32"
+                        <Button Style="{StaticResource UiEdgeChip}" Tag="{Binding Key}"
+                                Click="RailRow_Click" Padding="0" Margin="0,0,0,2" Height="32"
+                                Background="{Binding ChipBackground}"
                                 ToolTip="{Binding Title}">
-                            <DockPanel>
-                                <Border DockPanel.Dock="Left" Width="3" Height="14" CornerRadius="1.5"
-                                        Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="1,0,0,0" />
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding CountText}" FontSize="12" FontWeight="Bold"
-                                               Foreground="{DynamicResource UiText}" HorizontalAlignment="Center" />
-                                    <TextBlock Text="{Binding ShortTitle}" FontSize="7.5"
-                                               Foreground="{DynamicResource UiTextFaint}" HorizontalAlignment="Center" />
-                                </StackPanel>
-                            </DockPanel>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding CountText}" FontSize="12" FontWeight="Bold"
+                                           Foreground="{Binding ChipForeground}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding ShortTitle}" FontSize="7.5"
+                                           Foreground="{Binding ChipForeground}" HorizontalAlignment="Center" />
+                            </StackPanel>
                         </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

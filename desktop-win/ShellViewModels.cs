@@ -440,6 +440,10 @@ public sealed class BoardColumnVm : INotifyPropertyChanged
     public bool IsZero => Count == 0;
     public Brush AccentBrush => ThemeBrushes.AccentFor(Key);
     public Brush SoftBrush => ThemeBrushes.SoftFor(Key);
+    public Brush ChipBackground => IsZero ? ThemeBrushes.Tonal : SoftBrush;
+    public Brush ChipForeground => IsZero ? ThemeBrushes.TextFaint : AccentBrush;
+    public Brush RailForeground => IsSelected ? ThemeBrushes.OnAccentSoft : ThemeBrushes.Text;
+    public Brush RailMutedForeground => IsSelected ? ThemeBrushes.OnAccentSoft : ThemeBrushes.TextMuted;
     public bool IsSelected
     {
         get => _isSelected;
@@ -468,6 +472,10 @@ public sealed class BoardColumnVm : INotifyPropertyChanged
     {
         Raise(nameof(AccentBrush));
         Raise(nameof(SoftBrush));
+        Raise(nameof(ChipBackground));
+        Raise(nameof(ChipForeground));
+        Raise(nameof(RailForeground));
+        Raise(nameof(RailMutedForeground));
         Raise(nameof(RailBackground));
         Raise(nameof(RailBorder));
         Raise(nameof(IsSelected));
@@ -478,6 +486,8 @@ public sealed class BoardColumnVm : INotifyPropertyChanged
         Raise(nameof(Count));
         Raise(nameof(CountText));
         Raise(nameof(IsZero));
+        Raise(nameof(ChipBackground));
+        Raise(nameof(ChipForeground));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;

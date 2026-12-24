@@ -54,16 +54,20 @@
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                     <TextBlock Text="{Binding SyncStatusText}" FontSize="11"
                                Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <local:SpendRingView DataContext="{Binding CursorRing}" Width="28" Height="30" />
-                    <TextBlock Text="{Binding SpendText}" FontSize="11" FontWeight="SemiBold"
-                               Foreground="{DynamicResource UiText}" VerticalAlignment="Center" Margin="4,0,8,0" />
+                    <Border Background="{DynamicResource UiTonal}" CornerRadius="12" Padding="6,1,8,1" Margin="0,0,6,0">
+                        <StackPanel Orientation="Horizontal">
+                            <local:SpendRingView DataContext="{Binding CursorRing}" Width="28" Height="30" />
+                            <TextBlock Text="{Binding SpendText}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource UiText}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                        </StackPanel>
+                    </Border>
                     <TextBlock Text="{Binding StaleHint}" FontSize="10.5"
                                Foreground="{DynamicResource UiWarn}" VerticalAlignment="Center"
                                Visibility="{Binding StaleHint, Converter={StaticResource EmptyToVis}}" />
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource UiTabTrack}" CornerRadius="6" Padding="2"
+                    <Border Background="{DynamicResource UiTabTrack}" CornerRadius="15" Padding="2"
                             BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="BoardTabButton" Content="工作流看板" Click="BoardTab_Click" />
@@ -85,8 +89,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Background="{DynamicResource UiCard}"
-                        BorderBrush="{DynamicResource UiHairline}" BorderThickness="1" CornerRadius="8" Padding="4,6">
+                <Border Grid.Column="0" Background="{DynamicResource UiTonal}"
+                        CornerRadius="14" Padding="5,6">
                     <ItemsControl ItemsSource="{Binding Columns}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -99,9 +103,9 @@
                                                 Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="2,0,6,0" />
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="{Binding CountText}" FontSize="16" FontWeight="Bold"
-                                                       Foreground="{DynamicResource UiText}" HorizontalAlignment="Center" />
+                                                       Foreground="{Binding RailForeground}" HorizontalAlignment="Center" />
                                             <TextBlock Text="{Binding Title}" FontSize="10.5"
-                                                       Foreground="{DynamicResource UiTextMuted}" HorizontalAlignment="Center" />
+                                                       Foreground="{Binding RailMutedForeground}" HorizontalAlignment="Center" />
                                         </StackPanel>
                                     </DockPanel>
                                 </Button>
@@ -127,7 +131,7 @@
                         <ItemsControl ItemsSource="{Binding SelectedCards}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="{DynamicResource UiCard}" CornerRadius="7"
+                                    <Border Background="{DynamicResource UiCard}" CornerRadius="14"
                                             BorderBrush="{DynamicResource UiHairline}" BorderThickness="1"
                                             Padding="10,8" Margin="0,0,0,6">
                                         <DockPanel>
@@ -136,21 +140,24 @@
                                                     VerticalAlignment="Top" Margin="8,0,0,0" />
                                             <StackPanel>
                                                 <DockPanel Margin="0,0,0,4">
-                                                    <Border Background="{DynamicResource UiTonal}" CornerRadius="4"
+                                                    <Border Background="{DynamicResource UiTonal}" CornerRadius="8"
                                                             Padding="5,1" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding RepoName}" FontSize="10.5"
                                                                    Foreground="{DynamicResource UiTextMuted}" />
                                                     </Border>
-                                                    <TextBlock Text="{Binding NumberText}" Margin="6,0,0,0"
-                                                               FontFamily="{StaticResource UiMono}" FontSize="11"
-                                                               FontWeight="SemiBold" VerticalAlignment="Center"
-                                                               Foreground="{DynamicResource UiAccent}" />
+                                                    <Border Background="{DynamicResource UiTonal}" CornerRadius="8"
+                                                            Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding NumberText}"
+                                                                   FontFamily="{StaticResource UiMono}" FontSize="11"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource UiAccent}" />
+                                                    </Border>
                                                 </DockPanel>
                                                 <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
                                                            TextWrapping="Wrap" Foreground="{DynamicResource UiText}" />
                                                 <WrapPanel Margin="0,6,0,0">
-                                                    <Border Background="{Binding StatusSoft}" CornerRadius="4"
-                                                            Padding="5,1" Margin="0,0,6,0">
+                                                    <Border Background="{Binding StatusSoft}" CornerRadius="8"
+                                                            Padding="6,1" Margin="0,0,6,0">
                                                         <TextBlock Text="{Binding StatusText}" FontSize="10.5"
                                                                    Foreground="{Binding StatusBrush}" />
                                                     </Border>
@@ -162,8 +169,8 @@
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
-                                                                <Border Background="{DynamicResource UiAccentSoft}" CornerRadius="4"
-                                                                        Padding="5,1" Margin="0,0,6,0">
+                                                                <Border Background="{DynamicResource UiAccentSoft}" CornerRadius="8"
+                                                                        Padding="6,1" Margin="0,0,6,0">
                                                                     <TextBlock Text="{Binding}" FontSize="10.5"
                                                                                FontFamily="{StaticResource UiMono}"
                                                                                Foreground="{DynamicResource UiOnAccentSoft}" />
@@ -199,10 +206,10 @@
                     <ColumnDefinition Width="48*" MinWidth="240" />
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Background="{DynamicResource UiSidebar}" CornerRadius="8" Padding="8,8">
+                <Border Grid.Column="0" Background="{DynamicResource UiSidebar}" CornerRadius="14" Padding="8,8">
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                            <Button Content="全部启动" Style="{StaticResource UiSideAction}" Click="StartAll_Click" />
+                            <Button Content="全部启动" Style="{StaticResource UiSideActionPrimary}" Click="StartAll_Click" />
                             <Button Content="全部停止" Style="{StaticResource UiSideAction}" Click="StopAll_Click" />
                             <Button Content="刷新" Style="{StaticResource UiSideAction}" Margin="0" Click="RefreshServices_Click" />
                         </StackPanel>
@@ -256,7 +263,7 @@
                             <ItemsControl ItemsSource="{Binding VisibleServices}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Height="28" CornerRadius="5" Margin="0,0,0,3"
+                                        <Border Height="28" CornerRadius="10" Margin="0,0,0,3"
                                                 Background="{Binding CardBackground}"
                                                 BorderBrush="{Binding SelectBorder}" BorderThickness="1"
                                                 Padding="8,0" Cursor="Hand"
@@ -301,41 +308,43 @@
                 <GridSplitter Grid.Column="3" Width="6" HorizontalAlignment="Stretch"
                               Background="{DynamicResource UiHairline}" ResizeBehavior="PreviousAndNext" />
 
-                <Border Grid.Column="4" Background="{DynamicResource UiLogBg}" CornerRadius="8"
-                        BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Top" Height="32" Padding="10,0"
-                                BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1">
-                            <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Button x:Name="FollowLogButton" Content="跟随" Click="FollowLog_Click" />
-                                    <Button Content="清空" Style="{StaticResource UiLogAction}" Click="ClearLog_Click" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="日志输出" FontWeight="SemiBold" FontSize="12"
-                                               Foreground="{DynamicResource UiText}" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding SelectedService.Name}" Margin="8,0,0,0" FontSize="12"
-                                               Foreground="{DynamicResource UiTextMuted}" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding SelectedService.PortLabel}" Margin="4,0,0,0"
-                                               FontFamily="{StaticResource UiMono}" FontSize="11"
-                                               Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
-                                    <TextBlock Text="{Binding LogLineCountText}" Margin="8,0,0,0" FontSize="11"
-                                               Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </DockPanel>
-                        </Border>
-                        <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" Padding="8,6">
-                            <ItemsControl ItemsSource="{Binding LogLines}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Text}" Foreground="{Binding Foreground}"
-                                                   TextWrapping="Wrap" FontFamily="Consolas" FontSize="11" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-                    </DockPanel>
+                <Border Grid.Column="4" Background="{DynamicResource UiTonal}" CornerRadius="14" Padding="6">
+                    <Border Background="{DynamicResource UiLogBg}" CornerRadius="14"
+                            BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Height="32" Padding="10,0"
+                                    BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="FollowLogButton" Content="跟随" Click="FollowLog_Click" />
+                                        <Button Content="清空" Style="{StaticResource UiLogAction}" Click="ClearLog_Click" />
+                                    </StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="日志输出" FontWeight="SemiBold" FontSize="12"
+                                                   Foreground="{DynamicResource UiText}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding SelectedService.Name}" Margin="8,0,0,0" FontSize="12"
+                                                   Foreground="{DynamicResource UiTextMuted}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding SelectedService.PortLabel}" Margin="4,0,0,0"
+                                                   FontFamily="{StaticResource UiMono}" FontSize="11"
+                                                   Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding LogLineCountText}" Margin="8,0,0,0" FontSize="11"
+                                                   Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" Padding="8,6">
+                                <ItemsControl ItemsSource="{Binding LogLines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Text}" Foreground="{Binding Foreground}"
+                                                       TextWrapping="Wrap" FontFamily="Consolas" FontSize="11" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
                 </Border>
             </Grid>
         </Grid>

@@ -106,8 +106,8 @@ internal sealed class TrayIcon : IDisposable
     internal void ApplyTheme()
     {
         var dark = ThemeManager.IsDark;
-        _menu.BackColor = dark ? Color.FromArgb(0x23, 0x24, 0x2B) : Color.FromArgb(0xFF, 0xFF, 0xFF);
-        _menu.ForeColor = dark ? Color.FromArgb(0xF3, 0xF4, 0xF8) : Color.FromArgb(0x17, 0x18, 0x1A);
+        _menu.BackColor = dark ? Color.FromArgb(0x24, 0x29, 0x34) : Color.FromArgb(0xFF, 0xFF, 0xFF);
+        _menu.ForeColor = dark ? Color.FromArgb(0xE3, 0xE2, 0xE6) : Color.FromArgb(0x1B, 0x1B, 0x1F);
         ThemeMenuRenderer.Instance.Dark = dark;
         _menu.Invalidate();
     }
@@ -131,12 +131,12 @@ internal sealed class TrayIcon : IDisposable
 
             var accents = new[]
             {
-                Color.FromArgb(0x8E, 0x92, 0x9F),
-                Color.FromArgb(0x3B, 0x82, 0xF6),
-                Color.FromArgb(0xF5, 0x9E, 0x0B),
-                Color.FromArgb(0x8B, 0x5C, 0xF6),
-                Color.FromArgb(0xEF, 0x44, 0x44),
-                Color.FromArgb(0x10, 0xB9, 0x81),
+                Color.FromArgb(0x2E, 0x30, 0x36),
+                Color.FromArgb(0x0B, 0x57, 0xD0),
+                Color.FromArgb(0x45, 0x2B, 0x00),
+                Color.FromArgb(0x38, 0x1E, 0x72),
+                Color.FromArgb(0x8C, 0x1D, 0x18),
+                Color.FromArgb(0x0A, 0x38, 0x18),
             };
 
             for (var i = 0; i < accents.Length; i++)
@@ -186,10 +186,10 @@ internal sealed class TrayIcon : IDisposable
         internal static readonly ThemeMenuRenderer Instance = new();
         internal bool Dark { get; set; }
 
-        Color MenuBg => Dark ? Color.FromArgb(0x23, 0x24, 0x2B) : Color.FromArgb(0xFF, 0xFF, 0xFF);
-        Color HoverBg => Dark ? Color.FromArgb(0x2C, 0x2E, 0x38) : Color.FromArgb(0xEE, 0xF0, 0xF4);
-        Color TextFg => Dark ? Color.FromArgb(0xF3, 0xF4, 0xF8) : Color.FromArgb(0x17, 0x18, 0x1A);
-        Color Line => Dark ? Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF) : Color.FromArgb(0xE6, 0xE8, 0xEE);
+        Color MenuBg => Dark ? Color.FromArgb(0x24, 0x29, 0x34) : Color.FromArgb(0xFF, 0xFF, 0xFF);
+        Color HoverBg => Dark ? Color.FromArgb(0x2B, 0x31, 0x3E) : Color.FromArgb(0xED, 0xF2, 0xFA);
+        Color TextFg => Dark ? Color.FromArgb(0xE3, 0xE2, 0xE6) : Color.FromArgb(0x1B, 0x1B, 0x1F);
+        Color Line => Dark ? Color.FromArgb(0x2F, 0x35, 0x42) : Color.FromArgb(0xE1, 0xE2, 0xEC);
 
         protected override void OnRenderToolStripBackground(WinForms.ToolStripRenderEventArgs e)
         {
