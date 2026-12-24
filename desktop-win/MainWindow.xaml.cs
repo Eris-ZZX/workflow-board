@@ -51,8 +51,25 @@ public partial class MainWindow : Window
             await RefreshAsync(force: true);
         };
         Closing += OnClosing;
-        SourceInitialized += (_, _) => NativeMethods.ApplyLightChrome(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        ThemeManager.Changed += OnThemeChanged;
+        Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
         SyncChrome();
+        SyncThemeIcon();
+    }
+
+    void OnThemeChanged()
+    {
+        _vm.RefreshTheme();
+        SyncChrome();
+        SyncThemeIcon();
+        ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+    }
+
+    void SyncThemeIcon()
+    {
+        ThemeMoonIcon.Visibility = ThemeManager.IsDark ? Visibility.Collapsed : Visibility.Visible;
+        ThemeSunIcon.Visibility = ThemeManager.IsDark ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal ShellViewModel ViewModel => _vm;
@@ -65,6 +82,12 @@ public partial class MainWindow : Window
         SyncChrome();
     }
 
+    internal void ShowBoardColumn(string columnKey)
+    {
+        _vm.SelectColumn(columnKey);
+        SyncChrome();
+    }
+
     internal void ShowServicesTab()
     {
         _vm.ShowBoard = false;
@@ -74,14 +97,14 @@ public partial class MainWindow : Window
 
     void SyncChrome()
     {
-        BoardTabButton.Style = (Style)FindResource(_vm.ShowBoard ? "M3PillTabSelected" : "M3PillTab");
-        ServicesTabButton.Style = (Style)FindResource(_vm.ShowServices ? "M3PillTabSelected" : "M3PillTab");
-        FilterAllButton.Style = (Style)FindResource(_vm.FilterAll ? "M3SideFilterSelected" : "M3SideFilter");
-        FilterRunningButton.Style = (Style)FindResource(_vm.FilterRunning ? "M3SideFilterSelected" : "M3SideFilter");
-        FilterStartingButton.Style = (Style)FindResource(_vm.FilterStarting ? "M3SideFilterSelected" : "M3SideFilter");
-        FilterStoppedButton.Style = (Style)FindResource(_vm.FilterStopped ? "M3SideFilterSelected" : "M3SideFilter");
-        FilterErrorButton.Style = (Style)FindResource(_vm.FilterError ? "M3SideFilterSelected" : "M3SideFilter");
-        FollowLogButton.Style = (Style)FindResource(_vm.FollowLog ? "M3LogActionOn" : "M3LogAction");
+        BoardTabButton.Style = (Style)FindResource(_vm.ShowBoard ? "UiSegTabSelected" : "UiSegTab");
+        ServicesTabButton.Style = (Style)FindResource(_vm.ShowServices ? "UiSegTabSelected" : "UiSegTab");
+        FilterAllButton.Style = (Style)FindResource(_vm.FilterAll ? "UiSideFilterSelected" : "UiSideFilter");
+        FilterRunningButton.Style = (Style)FindResource(_vm.FilterRunning ? "UiSideFilterSelected" : "UiSideFilter");
+        FilterStartingButton.Style = (Style)FindResource(_vm.FilterStarting ? "UiSideFilterSelected" : "UiSideFilter");
+        FilterStoppedButton.Style = (Style)FindResource(_vm.FilterStopped ? "UiSideFilterSelected" : "UiSideFilter");
+        FilterErrorButton.Style = (Style)FindResource(_vm.FilterError ? "UiSideFilterSelected" : "UiSideFilter");
+        FollowLogButton.Style = (Style)FindResource(_vm.FollowLog ? "UiLogActionOn" : "UiLogAction");
     }
 
     internal void OpenRepoPicker()
@@ -233,8 +256,36 @@ public partial class MainWindow : Window
     async void Refresh_Click(object sender, RoutedEventArgs e) => await _refreshAll(true);
     void Repos_Click(object sender, RoutedEventArgs e) => _openRepos();
     void Secrets_Click(object sender, RoutedEventArgs e) => _openSecrets();
+    void Theme_Click(object sender, RoutedEventArgs e) => ThemeManager.Toggle();
     void BoardTab_Click(object sender, RoutedEventArgs e) => ShowBoardTab();
     void ServicesTab_Click(object sender, RoutedEventArgs e) => ShowServicesTab();
+
+    void ColumnRail_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string key })
+            _vm.SelectColumn(key);
+    }
+
+    void OpenIssue_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string url })
+            OpenUrl(url);
+        e.Handled = true;
+    }
+
+    void OpenUrl(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "无法打开浏览器：" + SafeMessage(ex), "Workflow Board",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     void Filter_Click(object sender, RoutedEventArgs e)
     {
@@ -345,18 +396,8 @@ public partial class MainWindow : Window
 
     void IssueCard_Click(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string url } && !string.IsNullOrWhiteSpace(url))
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, "无法打开浏览器：" + SafeMessage(ex), "Workflow Board",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-        }
+        if (sender is FrameworkElement { Tag: string url })
+            OpenUrl(url);
     }
 
     void FollowLog_Click(object sender, RoutedEventArgs e)

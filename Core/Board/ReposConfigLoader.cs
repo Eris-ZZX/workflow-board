@@ -35,7 +35,7 @@ public static class ReposConfigLoader
         return new BoardConfig
         {
             Repos = repos,
-            Columns = columns,
+            Columns = EnsureWorkflowColumns(columns),
             DoneClosedDays = ResolveDoneClosedDays(doc.Scalar("doneClosedDays"), doneClosedDaysEnv),
         };
     }
@@ -74,4 +74,56 @@ public static class ReposConfigLoader
     }
 
     static string FirstNonEmpty(string a, string b) => string.IsNullOrEmpty(a) ? b : a;
+
+    internal static List<ColumnConfig> EnsureWorkflowColumns(List<ColumnConfig> columns)
+    {
+        if (columns.Count == 0)
+            return BoardConstants.DefaultColumns.Select(CloneColumn).ToList();
+
+        var byLabel = columns
+            .Where(c => !string.IsNullOrEmpty(c.Label))
+            .GroupBy(c => c.Label, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+
+        var output = new List<ColumnConfig>();
+        foreach (var def in BoardConstants.DefaultColumns)
+        {
+            if (byLabel.TryGetValue(def.Label, out var existing))
+            {
+                output.Add(new ColumnConfig
+                {
+                    Key = string.IsNullOrEmpty(existing.Key) ? def.Key : existing.Key,
+                    Title = CanonicalTitle(def.Key, existing.Title),
+                    Label = def.Label,
+                });
+            }
+            else
+            {
+                output.Add(CloneColumn(def));
+            }
+        }
+
+        foreach (var extra in columns)
+        {
+            if (BoardConstants.WorkflowLabels.Contains(extra.Label)) continue;
+            output.Add(extra);
+        }
+        return output;
+    }
+
+    static string CanonicalTitle(string key, string title)
+    {
+        if (string.IsNullOrWhiteSpace(title) || title is "待办" or "进行中" or "评审中")
+        {
+            return BoardConstants.DefaultColumns.First(c => c.Key == key).Title;
+        }
+        return title;
+    }
+
+    static ColumnConfig CloneColumn(ColumnConfig c) => new()
+    {
+        Key = c.Key,
+        Title = c.Title,
+        Label = c.Label,
+    };
 }

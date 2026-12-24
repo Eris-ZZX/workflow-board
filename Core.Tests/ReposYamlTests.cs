@@ -14,7 +14,8 @@ public class ReposYamlTests
             && r.Labels.SequenceEqual(BoardConstants.WorkflowLabels));
         var board = cfg.Repos.Single(r => r.Id == "workflow-board");
         Assert.Equal(@"D:\Users\vox1814\Desktop\AIspace\4.mini-app\workflow-board", board.Path);
-        Assert.Equal(5, cfg.Columns.Count);
+        Assert.Equal(6, cfg.Columns.Count);
+        Assert.Equal(new[] { "backlog", "doing", "review", "reviewed", "blocked", "done" }, cfg.Columns.Select(c => c.Key).ToArray());
         Assert.Equal(14, cfg.DoneClosedDays);
     }
 
@@ -24,7 +25,7 @@ public class ReposYamlTests
         var cfg = ReposConfigLoader.Load(TestSupport.Fixture("repos.test.yaml"));
         Assert.Equal(2, cfg.Repos.Count);
         Assert.Equal("QE工作台", cfg.Repos[0].Name);
-        Assert.Equal(5, cfg.Repos[0].Labels.Count);
+        Assert.Equal(6, cfg.Repos[0].Labels.Count);
     }
 
     [Fact]
@@ -44,7 +45,7 @@ public class ReposYamlTests
         Assert.Equal(new[] { "qe-workbench", "pqe-platform", "workflow-board", "drawing-reliability-matcher", "brand-new" },
             doc.List("repos").Select(r => Convert.ToString(r["id"])));
         Assert.Equal("14", doc.Scalar("doneClosedDays"));
-        Assert.Equal(5, doc.List("columns").Count);
+        Assert.Equal(6, doc.List("columns").Count);
         Assert.Contains("# 通用工作流看板 — 多仓配置骨架", merged.Text);
         Assert.Contains(@"D:\\Users\\vox1814\\Desktop\\PQE-platform-20260818", merged.Text);
         Assert.Equal(new[] { "Eris-ZZX/brand-new" }, merged.Added);
@@ -61,6 +62,39 @@ public class ReposYamlTests
         Assert.Equal("widgets", Convert.ToString(doc.List("repos")[0]["id"]));
         Assert.False(doc.List("repos")[0].ContainsKey("path"));
         Assert.Equal(BoardConstants.WorkflowLabels, (List<string>)doc.List("repos")[0]["labels"]!);
+    }
+
+    [Fact]
+    public void Legacy_five_column_yaml_gains_reviewed_without_losing_order()
+    {
+        var cfg = ReposConfigLoader.LoadFromText("""
+            repos:
+              - id: a
+                owner: acme
+                repo: widgets
+                labels:
+                  - wf:backlog
+            columns:
+              - key: backlog
+                title: 待办
+                label: wf:backlog
+              - key: doing
+                title: 进行中
+                label: wf:doing
+              - key: review
+                title: 评审中
+                label: wf:review
+              - key: done
+                title: 已完成
+                label: wf:done
+              - key: blocked
+                title: 阻塞
+                label: wf:blocked
+            """);
+        Assert.Equal(new[] { "backlog", "doing", "review", "reviewed", "blocked", "done" }, cfg.Columns.Select(c => c.Key).ToArray());
+        Assert.Equal("待开工", cfg.Columns[0].Title);
+        Assert.Equal("待审查", cfg.Columns[2].Title);
+        Assert.Equal("待验收", cfg.Columns[3].Title);
     }
 
     [Fact]
@@ -147,6 +181,8 @@ public class ReposYamlTests
             Assert.Single(reloaded.Repos);
             Assert.Equal("acme/widgets", $"{reloaded.Repos[0].Owner}/{reloaded.Repos[0].Repo}");
             Assert.Equal(7, reloaded.DoneClosedDays);
+            Assert.Equal(6, reloaded.Columns.Count);
+            Assert.Contains(reloaded.Columns, c => c.Key == "reviewed" && c.Label == "wf:reviewed");
         }
         finally { Directory.Delete(dir, true); }
     }

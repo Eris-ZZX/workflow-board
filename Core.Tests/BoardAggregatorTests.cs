@@ -32,6 +32,52 @@ public class BoardAggregatorTests
     }
 
     [Fact]
+    public void Six_states_classify_reviewed_separately_and_keep_column_order()
+    {
+        var config = ReposConfigLoader.Load(TestSupport.Fixture("repos.test.yaml"));
+        Assert.Equal(BoardConstants.WorkflowLabels, config.Columns.Select(c => c.Label).ToArray());
+        Assert.Equal(new[] { "待开工", "开发中", "待审查", "待验收", "阻塞", "已完成" }, config.Columns.Select(c => c.Title).ToArray());
+
+        var now = DateTimeOffset.UtcNow;
+        var issues = new[]
+        {
+            Issue("qe-workbench", 1, "open", "wf:backlog", now, null),
+            Issue("qe-workbench", 2, "open", "wf:doing", now, null),
+            Issue("qe-workbench", 3, "open", "wf:review", now, null),
+            Issue("qe-workbench", 4, "open", "wf:reviewed", now, null),
+            Issue("qe-workbench", 5, "open", "wf:blocked", now, null),
+            Issue("qe-workbench", 6, "open", "wf:done", now, null),
+        };
+        var board = BoardAggregator.BuildBoard(config, issues, now);
+        Assert.Equal(new[] { "backlog", "doing", "review", "reviewed", "blocked", "done" }, board.Columns.Select(c => c.Key).ToArray());
+        Assert.Equal(1, board.Columns.Single(c => c.Key == "backlog").Rows.Single().Number);
+        Assert.Equal(2, board.Columns.Single(c => c.Key == "doing").Rows.Single().Number);
+        Assert.Equal(3, board.Columns.Single(c => c.Key == "review").Rows.Single().Number);
+        Assert.Equal(4, board.Columns.Single(c => c.Key == "reviewed").Rows.Single().Number);
+        Assert.Equal(5, board.Columns.Single(c => c.Key == "blocked").Rows.Single().Number);
+        Assert.Equal(6, board.Columns.Single(c => c.Key == "done").Rows.Single().Number);
+        Assert.DoesNotContain(board.Columns.Single(c => c.Key == "review").Rows, r => r.Number == 4);
+        Assert.DoesNotContain(board.Columns.Single(c => c.Key == "backlog").Rows, r => r.Number == 4);
+    }
+
+    [Fact]
+    public void Reviewed_label_is_not_classified_as_review_or_backlog()
+    {
+        Assert.Equal("wf:reviewed", BoardConstants.ResolveWorkflowLabel(["wf:reviewed"]));
+        Assert.Equal("wf:review", BoardConstants.ResolveWorkflowLabel(["wf:review"]));
+        Assert.Null(BoardConstants.ResolveWorkflowLabel(["wf:reviewer"]));
+        var raw = new GitHubIssueRaw
+        {
+            Number = 9,
+            Title = "ready",
+            State = "open",
+            Labels = ["wf:reviewed"],
+        };
+        var issue = BoardAggregator.NormalizeIssue(new RepoConfig { Id = "qe-workbench", Owner = "Eris-ZZX", Repo = "scq-ai-workbench" }, raw);
+        Assert.Equal("wf:reviewed", issue.Wf);
+    }
+
+    [Fact]
     public void Multiple_wf_labels_pick_first_column_order()
     {
         var config = ReposConfigLoader.Load(TestSupport.Fixture("repos.test.yaml"));

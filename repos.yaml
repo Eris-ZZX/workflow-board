@@ -6,11 +6,12 @@
 
 # --- wf label 约定（互斥工作流状态）--------------------------------
 # 每个 open issue 至多挂一个 wf:* label，看板按该 label 落到对应列：
-#   wf:backlog  待办（未开始）
-#   wf:doing    进行中
-#   wf:review   评审中（等待验收 / 合并）
-#   wf:done     已完成（待观察 / 归档）
-#   wf:blocked  阻塞（有外部依赖）
+#   wf:backlog   待开工
+#   wf:doing     开发中
+#   wf:review    待审查
+#   wf:reviewed  待验收（审查通过，待产品验收合入）
+#   wf:blocked   阻塞
+#   wf:done      已完成
 # 若某 issue 同时挂了多个 wf:*（违反约定），按下方 columns 顺序取第一个命中的列。
 #
 # --- closed issue 补充（「已完成」列）------------------------------
@@ -19,7 +20,7 @@
 # 最近 N 天内的项并入「已完成」列（与 open+wf:done 混排、按 updatedAt 倒序、按编号去重）。
 #   N 默认 14 天；优先级：环境变量 DONE_CLOSED_DAYS > 本文件顶层 doneClosedDays > 14。
 #   非法值（非正整数 / 缺失）一律回落 14。
-# 其它列（backlog/doing/review/blocked）始终只收 open issue；
+# 其它列（backlog/doing/review/reviewed/blocked）始终只收 open issue；
 # 未挂 wf:done 的 closed issue 不会被拉取，也不会进入看板。
 
 # 「已完成」列 closed 项保留天数（正整数，缺省 14；环境变量 DONE_CLOSED_DAYS 优先）
@@ -38,8 +39,9 @@ repos:
       - wf:backlog
       - wf:doing
       - wf:review
-      - wf:done
+      - wf:reviewed
       - wf:blocked
+      - wf:done
 
   - id: pqe-platform
     name: PQE/问题平台
@@ -52,8 +54,9 @@ repos:
       - wf:backlog
       - wf:doing
       - wf:review
-      - wf:done
+      - wf:reviewed
       - wf:blocked
+      - wf:done
 
   # 看板自身也上板：本仓（workflow-board）的 issue 走同一套 wf:* 约定。
   # 手改本文件后，桌面端会在下一次聚合或点「立即刷新」时重读；托盘「配置跟踪仓」保存后立即热重载。
@@ -68,8 +71,9 @@ repos:
       - wf:backlog
       - wf:doing
       - wf:review
-      - wf:done
+      - wf:reviewed
       - wf:blocked
+      - wf:done
 
   - id: drawing-reliability-matcher
     name: drawing-reliability-matcher
@@ -79,23 +83,27 @@ repos:
       - wf:backlog
       - wf:doing
       - wf:review
-      - wf:done
+      - wf:reviewed
       - wf:blocked
+      - wf:done
 
 # 看板列定义（按此顺序分列）
 columns:
   - key: backlog
-    title: 待办
+    title: 待开工
     label: wf:backlog
   - key: doing
-    title: 进行中
+    title: 开发中
     label: wf:doing
   - key: review
-    title: 评审中
+    title: 待审查
     label: wf:review
-  - key: done
-    title: 已完成
-    label: wf:done
+  - key: reviewed
+    title: 待验收
+    label: wf:reviewed
   - key: blocked
     title: 阻塞
     label: wf:blocked
+  - key: done
+    title: 已完成
+    label: wf:done

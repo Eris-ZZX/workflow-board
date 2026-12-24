@@ -18,18 +18,32 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     string _serviceSummaryText = "服务 —";
     string _boardHint = "";
     string _refreshedAtText = "";
+    string _syncStatusText = "尚未同步";
     string _servicesHint = "";
     string _selectedRepo = "全部仓库";
+    string _selectedColumnKey = "reviewed";
     string _serviceFilter = "all";
     bool _showBoard = true;
     bool _followLog = true;
+    bool _columnPicked;
     string _logLineCountText = "0 行";
+    int _repoCount;
+    DateTime? _lastSync;
     SpendRingVm _cursorRing = SpendRings.CursorPlaceholder();
     ServiceCardVm? _selectedService;
+    IReadOnlyList<ServiceDef> _lastDefs = [];
+    IReadOnlyList<ServiceInfo> _lastInfos = [];
+    string _lastServiceHint = "";
+    CursorSpendSnapshot? _lastSpend;
+    string? _lastSpendError;
+    string? _lastSpendCode;
+    GatewayBalanceSnapshot? _lastGateway;
+    string? _lastGatewayError;
 
     public ObservableCollection<SpendRingVm> Rings { get; } = new();
     public ObservableCollection<string> RepoFilters { get; } = new() { "全部仓库" };
     public ObservableCollection<BoardColumnVm> Columns { get; } = new();
+    public ObservableCollection<IssueCardVm> SelectedCards { get; } = new();
     public ObservableCollection<ServiceCardVm> Services { get; } = new();
     public ObservableCollection<ServiceCardVm> VisibleServices { get; } = new();
     public ObservableCollection<LogLineVm> LogLines { get; } = new();
@@ -42,6 +56,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public string ServiceSummaryText { get => _serviceSummaryText; set => Set(ref _serviceSummaryText, value); }
     public string BoardHint { get => _boardHint; set => Set(ref _boardHint, value); }
     public string RefreshedAtText { get => _refreshedAtText; set => Set(ref _refreshedAtText, value); }
+    public string SyncStatusText { get => _syncStatusText; set => Set(ref _syncStatusText, value); }
     public string ServicesHint { get => _servicesHint; set => Set(ref _servicesHint, value); }
     public string SelectedRepo
     {
@@ -50,6 +65,31 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         {
             if (!Set(ref _selectedRepo, value)) return;
             ApplyRepoFilter();
+        }
+    }
+    public string SelectedColumnKey
+    {
+        get => _selectedColumnKey;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            _columnPicked = true;
+            if (!Set(ref _selectedColumnKey, value))
+            {
+                RefreshSelectedColumn();
+                return;
+            }
+            RefreshSelectedColumn();
+        }
+    }
+    public string SelectedColumnTitle =>
+        Columns.FirstOrDefault(c => c.Key == SelectedColumnKey)?.Title ?? "工作流";
+    public string SelectedColumnCountText
+    {
+        get
+        {
+            var col = Columns.FirstOrDefault(c => c.Key == SelectedColumnKey);
+            return col is null ? "0" : col.Count + " 项";
         }
     }
     public bool ShowBoard
@@ -145,18 +185,25 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         if (!RepoFilters.Contains(selected)) selected = "全部仓库";
         _selectedRepo = selected;
         Raise(nameof(SelectedRepo));
+        _repoCount = Math.Max(0, RepoFilters.Count - 1);
+        if (_repoCount == 0)
+            _repoCount = board.Columns.SelectMany(c => c.Rows).Select(r => r.Repo).Distinct().Count();
 
         Columns.Clear();
         foreach (var col in board.Columns)
         {
             var vm = new BoardColumnVm { Key = col.Key, Title = col.Title };
             foreach (var row in col.Rows)
-                vm.AllCards.Add(IssueCardVm.From(row));
+                vm.AllCards.Add(IssueCardVm.From(row, col.Key, col.Title));
             Columns.Add(vm);
         }
         ApplyRepoFilter();
+        EnsureDefaultColumn();
+        RefreshSelectedColumn();
         BoardHint = board.Total == 0 ? "当前没有可展示的 Issue" : "";
-        RefreshedAtText = "刷新于 " + DateTime.Now.ToString("HH:mm:ss");
+        _lastSync = DateTime.Now;
+        RefreshedAtText = "刷新于 " + _lastSync.Value.ToString("HH:mm:ss");
+        UpdateSyncStatus();
     }
 
     public void ApplyBoardFailure(string message)
@@ -166,6 +213,9 @@ public sealed class ShellViewModel : INotifyPropertyChanged
 
     public void ApplySpend(CursorSpendSnapshot snap)
     {
+        _lastSpend = snap;
+        _lastSpendError = null;
+        _lastSpendCode = null;
         CursorRing = SpendRings.FromSpend(snap);
         SpendText = string.IsNullOrWhiteSpace(snap.Text) ? "Cursor —" : snap.Text!;
         UpdateStale(snap.Stale, false);
@@ -174,6 +224,9 @@ public sealed class ShellViewModel : INotifyPropertyChanged
 
     public void ApplySpendFailure(string message, string? code)
     {
+        _lastSpend = null;
+        _lastSpendError = message;
+        _lastSpendCode = code;
         CursorRing = SpendRings.FromSpendFailure(message);
         SpendText = code == "session_expired" ? "Cursor 会话失效" : "Cursor 花费不可用";
         RebuildRings();
@@ -181,6 +234,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged
 
     public void ApplyGateway(GatewayBalanceSnapshot snap)
     {
+        _lastGateway = snap;
+        _lastGatewayError = null;
         if (snap.Items.Count == 0)
             GatewayText = "网关 —";
         else
@@ -196,6 +251,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged
 
     public void ApplyGatewayFailure(string message)
     {
+        _lastGateway = null;
+        _lastGatewayError = message;
         GatewayText = "网关余额不可用";
         Rings.Clear();
         Rings.Add(CursorRing);
@@ -204,6 +261,9 @@ public sealed class ShellViewModel : INotifyPropertyChanged
 
     public void ApplyServices(IReadOnlyList<ServiceDef> defs, IReadOnlyList<ServiceInfo> infos, string hint)
     {
+        _lastDefs = defs;
+        _lastInfos = infos;
+        _lastServiceHint = hint;
         var selected = SelectedServiceKey;
         Services.Clear();
         var byKey = defs.ToDictionary(d => d.Key, StringComparer.OrdinalIgnoreCase);
@@ -240,6 +300,73 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         Raise(nameof(ServiceListSummary));
     }
 
+    public void RefreshTheme()
+    {
+        foreach (var col in Columns)
+            col.NotifyTheme();
+        if (_lastSpend != null) ApplySpend(_lastSpend);
+        else if (_lastSpendError != null) ApplySpendFailure(_lastSpendError, _lastSpendCode);
+        if (_lastGateway != null) ApplyGateway(_lastGateway);
+        else if (_lastGatewayError != null) ApplyGatewayFailure(_lastGatewayError);
+        if (_lastInfos.Count > 0 || _lastDefs.Count > 0)
+            ApplyServices(_lastDefs, _lastInfos, _lastServiceHint);
+        foreach (var line in LogLines)
+            line.NotifyTheme();
+        RefreshSelectedColumn();
+    }
+
+    public void SelectColumn(string key)
+    {
+        SelectedColumnKey = key;
+        ShowBoard = true;
+    }
+
+    void EnsureDefaultColumn()
+    {
+        if (_columnPicked && Columns.Any(c => c.Key == _selectedColumnKey))
+            return;
+        var reviewed = Columns.FirstOrDefault(c => c.Key == "reviewed");
+        if (reviewed is { Count: > 0 })
+        {
+            _selectedColumnKey = "reviewed";
+            Raise(nameof(SelectedColumnKey));
+            return;
+        }
+        var first = Columns.FirstOrDefault(c => c.Count > 0) ?? reviewed ?? Columns.FirstOrDefault();
+        if (first != null)
+        {
+            _selectedColumnKey = first.Key;
+            Raise(nameof(SelectedColumnKey));
+        }
+    }
+
+    void RefreshSelectedColumn()
+    {
+        foreach (var col in Columns)
+            col.IsSelected = col.Key == _selectedColumnKey;
+        SelectedCards.Clear();
+        var current = Columns.FirstOrDefault(c => c.Key == _selectedColumnKey);
+        if (current != null)
+        {
+            foreach (var card in current.VisibleCards)
+                SelectedCards.Add(card);
+        }
+        Raise(nameof(SelectedColumnTitle));
+        Raise(nameof(SelectedColumnCountText));
+    }
+
+    void UpdateSyncStatus()
+    {
+        if (_lastSync is null)
+        {
+            SyncStatusText = "尚未同步";
+            return;
+        }
+        var age = DateTime.Now - _lastSync.Value;
+        var when = age.TotalSeconds < 45 ? "刚刚同步" : _lastSync.Value.ToString("HH:mm") + " 同步";
+        SyncStatusText = _repoCount > 0 ? $"{when} · {_repoCount} 仓" : when;
+    }
+
     void RaiseFilterCounts()
     {
         Raise(nameof(FilterAllCount));
@@ -259,6 +386,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     {
         foreach (var col in Columns)
             col.ApplyFilter(SelectedRepo);
+        RefreshSelectedColumn();
     }
 
     void RebuildRings()
@@ -292,47 +420,38 @@ public sealed class ShellViewModel : INotifyPropertyChanged
 
 public sealed class BoardColumnVm : INotifyPropertyChanged
 {
+    bool _isSelected;
+
     public string Key { get; init; } = "";
     public string Title { get; init; } = "";
     public string ShortTitle => Key switch
     {
-        "doing" => "进行",
-        "review" => "评审",
-        "done" => "完成",
+        "doing" => "开发",
+        "review" => "待审",
+        "reviewed" => "待验",
         "blocked" => "阻塞",
-        _ => "待办",
+        "done" => "完成",
+        _ => "待开",
     };
     public ObservableCollection<IssueCardVm> AllCards { get; } = new();
     public ObservableCollection<IssueCardVm> VisibleCards { get; } = new();
     public int Count => VisibleCards.Count;
     public string CountText => Count.ToString();
     public bool IsZero => Count == 0;
-    public Brush CapsuleBackground => IsZero ? M3Brushes.Tonal : HeaderBackground;
-    public Brush CapsuleForeground => IsZero ? M3Brushes.Outline : HeaderForeground;
-    public Brush HeaderBackground => Key switch
+    public Brush AccentBrush => ThemeBrushes.AccentFor(Key);
+    public Brush SoftBrush => ThemeBrushes.SoftFor(Key);
+    public bool IsSelected
     {
-        "doing" => M3Brushes.PrimaryContainer,
-        "review" => M3Brushes.ReviewContainer,
-        "done" => M3Brushes.DoneContainer,
-        "blocked" => M3Brushes.BlockedContainer,
-        _ => M3Brushes.NeutralContainer,
-    };
-    public Brush HeaderForeground => Key switch
-    {
-        "doing" => M3Brushes.OnPrimaryContainer,
-        "review" => M3Brushes.OnReview,
-        "done" => M3Brushes.OnDone,
-        "blocked" => M3Brushes.OnBlocked,
-        _ => M3Brushes.OnNeutral,
-    };
-    public Brush AccentBrush => Key switch
-    {
-        "doing" => M3Brushes.Primary,
-        "review" => M3Brushes.OnReview,
-        "done" => M3Brushes.OnDone,
-        "blocked" => M3Brushes.OnBlocked,
-        _ => M3Brushes.OnSurfaceVariant,
-    };
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value) return;
+            _isSelected = value;
+            NotifyTheme();
+        }
+    }
+    public Brush RailBackground => IsSelected ? ThemeBrushes.RailSelected : Brushes.Transparent;
+    public Brush RailBorder => IsSelected ? ThemeBrushes.RailSelectedStroke : Brushes.Transparent;
 
     public void ApplyFilter(string repo)
     {
@@ -342,14 +461,27 @@ public sealed class BoardColumnVm : INotifyPropertyChanged
             if (repo == "全部仓库" || card.RepoName == repo)
                 VisibleCards.Add(card);
         }
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Count)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CountText)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsZero)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CapsuleBackground)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CapsuleForeground)));
+        NotifyCounts();
+    }
+
+    public void NotifyTheme()
+    {
+        Raise(nameof(AccentBrush));
+        Raise(nameof(SoftBrush));
+        Raise(nameof(RailBackground));
+        Raise(nameof(RailBorder));
+        Raise(nameof(IsSelected));
+    }
+
+    void NotifyCounts()
+    {
+        Raise(nameof(Count));
+        Raise(nameof(CountText));
+        Raise(nameof(IsZero));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+    void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
 public sealed class IssueCardVm
@@ -357,26 +489,31 @@ public sealed class IssueCardVm
     public int Number { get; init; }
     public string Title { get; init; } = "";
     public string RepoName { get; init; } = "";
-    public string MetaText { get; init; } = "";
     public string Url { get; init; } = "";
     public string NumberText => "#" + Number;
+    public string StatusText { get; init; } = "";
+    public string StatusKey { get; init; } = "backlog";
+    public Brush StatusBrush => ThemeBrushes.AccentFor(StatusKey);
+    public Brush StatusSoft => ThemeBrushes.SoftFor(StatusKey);
+    public IReadOnlyList<string> LinkedPrs { get; init; } = [];
+    public string UpdatedText { get; init; } = "";
+    public string Conclusion { get; init; } = "";
+    public bool HasConclusion => !string.IsNullOrWhiteSpace(Conclusion);
 
-    public static IssueCardVm From(BoardIssue row) => new()
+    public static IssueCardVm From(BoardIssue row, string columnKey, string columnTitle) => new()
     {
         Number = row.Number,
         Title = row.Title,
         RepoName = row.RepoName,
         Url = row.Url,
-        MetaText = FormatMeta(row),
-    };
-
-    static string FormatMeta(BoardIssue row)
-    {
-        var pr = row.LinkedPRs.Count == 0
+        StatusKey = columnKey,
+        StatusText = columnTitle,
+        LinkedPrs = row.LinkedPRs.Select(n => "PR #" + n).ToList(),
+        UpdatedText = ShortTime(row.UpdatedAt),
+        Conclusion = string.IsNullOrWhiteSpace(row.Conclusion) || row.Conclusion == "（暂无结论）"
             ? ""
-            : "PR " + string.Join(" ", row.LinkedPRs.Select(n => "#" + n)) + " · ";
-        return pr + row.State + " · " + ShortTime(row.UpdatedAt);
-    }
+            : row.Conclusion.Trim(),
+    };
 
     static string ShortTime(string? iso)
     {
@@ -400,10 +537,16 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
     public string FailReason { get; init; } = "";
     public string KindKey { get; init; } = "stopped";
     public string KindText { get; init; } = "";
-    public Brush DotBrush { get; init; } = Brushes.Gray;
-    public Brush StatusBackground { get; init; } = M3Brushes.NeutralContainer;
-    public Brush StatusForeground { get; init; } = M3Brushes.OnNeutral;
-    public Brush CardBackground { get; init; } = M3Brushes.Card;
+    public Brush DotBrush => KindKey switch
+    {
+        "running" => ThemeBrushes.DotRunning,
+        "starting" => ThemeBrushes.DotStarting,
+        "error" => ThemeBrushes.DotError,
+        _ => ThemeBrushes.DotStopped,
+    };
+    public Brush CardBackground => IsSelected
+        ? ThemeBrushes.SelectedRow
+        : KindKey == "running" ? ThemeBrushes.RunningCard : ThemeBrushes.Card;
     public bool HasFail => !string.IsNullOrWhiteSpace(FailReason);
     public bool IsRunning => KindKey == "running";
     public bool CanStart => KindKey is "stopped" or "error";
@@ -429,11 +572,10 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
             _isSelected = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectBorder)));
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectThickness)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardBackground)));
         }
     }
-    public Brush SelectBorder => IsSelected ? M3Brushes.Primary : M3Brushes.Hairline;
-    public Thickness SelectThickness => IsSelected ? new Thickness(2) : new Thickness(1);
+    public Brush SelectBorder => IsSelected ? ThemeBrushes.SelectedRowStroke : ThemeBrushes.Hairline;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -464,69 +606,18 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
                 ServiceKind.Error => "异常",
                 _ => "已停止",
             },
-            DotBrush = kind switch
-            {
-                ServiceKind.Running => M3Brushes.DotRunning,
-                ServiceKind.Starting => M3Brushes.DotStarting,
-                ServiceKind.Error => M3Brushes.DotError,
-                _ => M3Brushes.DotStopped,
-            },
-            StatusBackground = kind switch
-            {
-                ServiceKind.Running => M3Brushes.DoneContainer,
-                ServiceKind.Starting => M3Brushes.ReviewContainer,
-                ServiceKind.Error => M3Brushes.BlockedContainer,
-                _ => M3Brushes.NeutralContainer,
-            },
-            StatusForeground = kind switch
-            {
-                ServiceKind.Running => M3Brushes.OnDone,
-                ServiceKind.Starting => M3Brushes.OnReview,
-                ServiceKind.Error => M3Brushes.OnBlocked,
-                _ => M3Brushes.OnSurfaceVariant,
-            },
-            CardBackground = kind == ServiceKind.Running ? M3Brushes.RunningCard : M3Brushes.Card,
         };
     }
-
 }
 
-internal static class M3Brushes
-{
-    public static readonly Brush Tonal = Freeze("#EDF2FA");
-    public static readonly Brush Card = Freeze("#FFFFFF");
-    public static readonly Brush RunningCard = Freeze("#F3FBF5");
-    public static readonly Brush Primary = Freeze("#0B57D0");
-    public static readonly Brush PrimaryContainer = Freeze("#D3E3FD");
-    public static readonly Brush OnPrimaryContainer = Freeze("#041E49");
-    public static readonly Brush OnSurface = Freeze("#1B1B1F");
-    public static readonly Brush OnSurfaceVariant = Freeze("#44474E");
-    public static readonly Brush Outline = Freeze("#74777F");
-    public static readonly Brush Hairline = Freeze("#E1E2EC");
-    public static readonly Brush NeutralContainer = Freeze("#E1E2EC");
-    public static readonly Brush OnNeutral = Freeze("#2E3036");
-    public static readonly Brush ReviewContainer = Freeze("#FFDDB3");
-    public static readonly Brush OnReview = Freeze("#452B00");
-    public static readonly Brush DoneContainer = Freeze("#C4EED0");
-    public static readonly Brush OnDone = Freeze("#0A3818");
-    public static readonly Brush BlockedContainer = Freeze("#F9DEDC");
-    public static readonly Brush OnBlocked = Freeze("#8C1D18");
-    public static readonly Brush DotRunning = Freeze("#188038");
-    public static readonly Brush DotStarting = Freeze("#E37400");
-    public static readonly Brush DotStopped = Freeze("#74777F");
-    public static readonly Brush DotError = Freeze("#B3261E");
-
-    static Brush Freeze(string hex)
-    {
-        var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-        if (brush.CanFreeze) brush.Freeze();
-        return brush;
-    }
-}
-
-public sealed class LogLineVm
+public sealed class LogLineVm : INotifyPropertyChanged
 {
     public string Text { get; init; } = "";
     public bool IsError { get; init; }
-    public Brush Foreground => IsError ? M3Brushes.OnBlocked : M3Brushes.OnSurface;
+    public Brush Foreground => IsError ? ThemeBrushes.LogError : ThemeBrushes.Text;
+
+    public void NotifyTheme() =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Foreground)));
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }

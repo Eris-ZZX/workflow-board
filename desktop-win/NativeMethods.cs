@@ -25,12 +25,12 @@ internal static class NativeMethods
     internal static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
     /// <summary>
-    /// 让系统标题栏 / 右键菜单走浅色。分层窗口（AllowsTransparency）无法叠加 DWM 模糊，
-    /// 所以外壳由浅色底 + 圆角 Border 实现，这里只补系统配色。
+    /// Match the system title bar / menus to the current Light or DarkGlass theme.
+    /// Layered windows (AllowsTransparency) cannot take DWM blur; chrome is only the system palette.
     /// </summary>
     internal static void ApplyLightChrome(IntPtr hwnd) => ApplyChrome(hwnd, dark: false);
 
-    static void ApplyChrome(IntPtr hwnd, bool dark)
+    internal static void ApplyChrome(IntPtr hwnd, bool dark)
     {
         if (hwnd == IntPtr.Zero) return;
         try

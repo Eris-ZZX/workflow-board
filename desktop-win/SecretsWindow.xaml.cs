@@ -30,7 +30,9 @@ public partial class SecretsWindow : Window
         _onSaved = onSaved;
         KeyList.ItemsSource = _keys;
         Loaded += async (_, _) => await LoadSecretsAsync();
-        SourceInitialized += (_, _) => NativeMethods.ApplyLightChrome(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        ThemeManager.Changed += OnThemeChanged;
+        Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
     }
 
     public bool Saved { get; private set; }
@@ -230,9 +232,11 @@ public partial class SecretsWindow : Window
     void SetStatus(string text, bool error = false)
     {
         StatusText.Text = text;
-        StatusCapsule.Background = (Brush)FindResource(error ? "M3BlockedContainer" : "M3Tonal");
-        StatusText.Foreground = (Brush)FindResource(error ? "M3OnBlocked" : "M3OnSurfaceVariant");
+        StatusCapsule.Background = (Brush)FindResource(error ? "UiDangerSoft" : "UiTonal");
+        StatusText.Foreground = (Brush)FindResource(error ? "UiDanger" : "UiTextMuted");
     }
+
+    void OnThemeChanged() => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
 }
 
 public sealed class GatewayKeyDraft : INotifyPropertyChanged
