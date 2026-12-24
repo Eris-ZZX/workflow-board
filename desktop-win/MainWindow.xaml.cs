@@ -51,7 +51,8 @@ public partial class MainWindow : Window
             await RefreshAsync(force: true);
         };
         Closing += OnClosing;
-        SourceInitialized += (_, _) => NativeMethods.ApplyDarkChrome(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) => NativeMethods.ApplyLightChrome(new WindowInteropHelper(this).Handle);
+        SyncChrome();
     }
 
     internal ShellViewModel ViewModel => _vm;
@@ -61,16 +62,25 @@ public partial class MainWindow : Window
     internal void ShowBoardTab()
     {
         _vm.ShowBoard = true;
-        BoardTabButton.Style = (Style)FindResource("PrimaryButton");
-        ServicesTabButton.Style = (Style)FindResource("GhostButton");
+        SyncChrome();
     }
 
     internal void ShowServicesTab()
     {
         _vm.ShowBoard = false;
-        ServicesTabButton.Style = (Style)FindResource("PrimaryButton");
-        BoardTabButton.Style = (Style)FindResource("GhostButton");
+        SyncChrome();
         RefreshServices();
+    }
+
+    void SyncChrome()
+    {
+        BoardTabButton.Style = (Style)FindResource(_vm.ShowBoard ? "M3PillTabSelected" : "M3PillTab");
+        ServicesTabButton.Style = (Style)FindResource(_vm.ShowServices ? "M3PillTabSelected" : "M3PillTab");
+        FilterAllButton.Style = (Style)FindResource(_vm.FilterAll ? "M3FilterChipSelected" : "M3FilterChip");
+        FilterRunningButton.Style = (Style)FindResource(_vm.FilterRunning ? "M3FilterChipSelected" : "M3FilterChip");
+        FilterStartingButton.Style = (Style)FindResource(_vm.FilterStarting ? "M3FilterChipSelected" : "M3FilterChip");
+        FilterStoppedButton.Style = (Style)FindResource(_vm.FilterStopped ? "M3FilterChipSelected" : "M3FilterChip");
+        FilterErrorButton.Style = (Style)FindResource(_vm.FilterError ? "M3FilterChipSelected" : "M3FilterChip");
     }
 
     internal void OpenRepoPicker()
@@ -227,6 +237,7 @@ public partial class MainWindow : Window
         {
             _vm.ServiceFilter = tag;
             _vm.ApplyServiceFilter();
+            SyncChrome();
         }
     }
 
@@ -252,34 +263,28 @@ public partial class MainWindow : Window
         RefreshServices();
     }
 
-    void StartOne_Click(object sender, RoutedEventArgs e)
+    void StartSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string key })
-        {
-            _host.Services.StartWithDeps(key);
-            RefreshServices();
-        }
-        e.Handled = true;
+        var key = _vm.SelectedServiceKey;
+        if (string.IsNullOrEmpty(key)) return;
+        _host.Services.StartWithDeps(key);
+        RefreshServices();
     }
 
-    void StopOne_Click(object sender, RoutedEventArgs e)
+    void StopSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string key })
-        {
-            _host.Services.StopWithDependents(key);
-            RefreshServices();
-        }
-        e.Handled = true;
+        var key = _vm.SelectedServiceKey;
+        if (string.IsNullOrEmpty(key)) return;
+        _host.Services.StopWithDependents(key);
+        RefreshServices();
     }
 
-    void RestartOne_Click(object sender, RoutedEventArgs e)
+    void RestartSelected_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string key })
-        {
-            _host.Services.RestartWithDeps(key);
-            RefreshServices();
-        }
-        e.Handled = true;
+        var key = _vm.SelectedServiceKey;
+        if (string.IsNullOrEmpty(key)) return;
+        _host.Services.RestartWithDeps(key);
+        RefreshServices();
     }
 
     void ServiceCard_Click(object sender, MouseButtonEventArgs e)
@@ -315,18 +320,31 @@ public partial class MainWindow : Window
         catch { /* clipboard can fail if locked */ }
     }
 
-    void OpenLog_Click(object sender, RoutedEventArgs e)
+    void OpenLogDir_Click(object sender, RoutedEventArgs e)
     {
-        var key = _vm.SelectedServiceKey;
-        if (string.IsNullOrEmpty(key)) return;
-        var path = Path.Combine(_host.ServicesRoot, "logs", key + ".log");
-        if (!File.Exists(path)) return;
-        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+        var dir = Path.Combine(_host.ServicesRoot, "logs");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
+        }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "无法打开日志：" + SafeMessage(ex), "Workflow Board",
+            MessageBox.Show(this, "无法打开日志目录：" + SafeMessage(ex), "Workflow Board",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    void ClearLog_Click(object sender, RoutedEventArgs e)
+    {
+        _vm.LogLines.Clear();
+    }
+
+    void ReloadLog_Click(object sender, RoutedEventArgs e)
+    {
+        _lastLogKey = "";
+        _lastLogLength = -1;
+        RefreshLog();
     }
 
     static bool IsErrorLine(string line)

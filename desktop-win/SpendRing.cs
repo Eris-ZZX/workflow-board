@@ -25,11 +25,11 @@ internal static class SpendRings
 
     static readonly string[] Palette =
     {
-        "#4C8DFF",
-        "#2FC7A4",
-        "#F0A93B",
-        "#A78BFA",
-        "#F2685E",
+        "#0B57D0",
+        "#0A3818",
+        "#452B00",
+        "#041E49",
+        "#8C1D18",
     };
 
     internal static SpendRingVm CursorPlaceholder() =>
@@ -91,8 +91,8 @@ internal static class SpendRings
             Caption = caption,
             PercentText = CenterText(percent),
             ToolTipText = tip,
-            Stroke = BrushOf(failed || percent is >= 100 ? "#FF7B70" : percent is >= 80 ? "#F0A93B" : Palette[paletteIndex % Palette.Length]),
-            LabelBrush = BrushOf(danger ? "#FF7B70" : "#F3F4F8"),
+            Stroke = BrushOf(failed || percent is >= 100 ? "#8C1D18" : percent is >= 80 ? "#452B00" : Palette[paletteIndex % Palette.Length]),
+            LabelBrush = BrushOf(danger ? "#8C1D18" : "#1B1B1F"),
             Arc = ArcFor(percent),
         };
     }

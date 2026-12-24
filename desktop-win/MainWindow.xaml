@@ -3,55 +3,93 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:WorkflowBoard"
         Title="Workflow Board"
-        Width="1180" Height="740"
-        MinWidth="960" MinHeight="600"
+        Width="1280" Height="800"
+        MinWidth="1040" MinHeight="640"
         WindowStartupLocation="CenterScreen"
-        Background="#FF14161C"
-        FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="12"
+        Background="{StaticResource M3Surface}"
+        FontFamily="{StaticResource M3Font}" FontSize="13"
         ShowInTaskbar="True">
     <Window.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <local:InverseBoolToVisibilityConverter x:Key="InverseBoolToVis" />
     </Window.Resources>
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#FF1B1C22" Padding="12,10" BorderBrush="#FF34363F" BorderThickness="0,0,0,1">
+        <!-- Layer 1: title + summary + icon actions -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource M3Surface}" Padding="20,14,16,8">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Content="刷新" Style="{StaticResource GhostButton}" Margin="0,0,6,0" Click="Refresh_Click" />
-                    <Button Content="配置跟踪仓" Style="{StaticResource GhostButton}" Margin="0,0,6,0" Click="Repos_Click" />
-                    <Button Content="密钥配置" Style="{StaticResource GhostButton}" Click="Secrets_Click" />
+                    <Button Style="{StaticResource M3IconButton}" ToolTip="刷新" Click="Refresh_Click" Content="↻" />
+                    <Button Style="{StaticResource M3IconButton}" ToolTip="配置跟踪仓" Click="Repos_Click" Content="仓" />
+                    <Button Style="{StaticResource M3IconButton}" ToolTip="密钥配置" Click="Secrets_Click" Content="钥" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <local:SpendRingView DataContext="{Binding CursorRing}" Margin="0,0,10,0" />
-                    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock Text="{Binding SpendText}" Foreground="{StaticResource TextPrimary}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding GatewayText}" Foreground="{StaticResource TextSecondary}" FontSize="11" />
-                        <TextBlock Text="{Binding StaleHint}" Foreground="#FFF0A93B" FontSize="10"
-                                   Visibility="{Binding StaleHint, Converter={StaticResource EmptyToVis}}" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding ServiceOverview}" VerticalAlignment="Center"
-                               Foreground="{StaticResource AccentSoft}" FontWeight="SemiBold" />
+                    <TextBlock Text="Workflow Board" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{StaticResource M3OnSurface}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                    <Border CornerRadius="16" Padding="10,5" Background="{StaticResource M3DoneContainer}"
+                            VerticalAlignment="Center" Margin="0,0,10,0">
+                        <TextBlock Text="{Binding ServiceSummaryText}" FontWeight="SemiBold"
+                                   Foreground="{StaticResource M3OnDone}" />
+                    </Border>
+                    <Border CornerRadius="16" Padding="8,4" Background="{StaticResource M3PrimaryContainer}"
+                            VerticalAlignment="Center" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <local:SpendRingView DataContext="{Binding CursorRing}" Margin="0,0,8,0" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SpendText}" FontWeight="SemiBold"
+                                           Foreground="{StaticResource M3OnPrimaryContainer}" />
+                                <TextBlock Text="{Binding GatewayText}" FontSize="11"
+                                           Foreground="{StaticResource M3OnSurfaceVariant}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding StaleHint}" VerticalAlignment="Center"
+                               Foreground="{StaticResource M3OnReview}" FontSize="12"
+                               Visibility="{Binding StaleHint, Converter={StaticResource EmptyToVis}}" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Top" Background="#FF181920" Padding="12,8">
-            <StackPanel Orientation="Horizontal">
-                <Button x:Name="BoardTabButton" Content="工作流看板" Style="{StaticResource PrimaryButton}"
-                        Margin="0,0,8,0" Click="BoardTab_Click" />
-                <Button x:Name="ServicesTabButton" Content="端口服务" Style="{StaticResource GhostButton}"
-                        Click="ServicesTab_Click" />
-            </StackPanel>
+        <!-- Layer 2: pill tabs + contextual toolbar -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource M3Surface}" Padding="20,4,16,12">
+            <DockPanel LastChildFill="True">
+                <Border BorderBrush="{StaticResource M3Outline}" BorderThickness="1" CornerRadius="18"
+                        Padding="2" VerticalAlignment="Center" HorizontalAlignment="Left" DockPanel.Dock="Left">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="BoardTabButton" Content="工作流看板" Click="BoardTab_Click" />
+                        <Button x:Name="ServicesTabButton" Content="端口服务" Click="ServicesTab_Click" />
+                    </StackPanel>
+                </Border>
+
+                <DockPanel Visibility="{Binding ShowBoard, Converter={StaticResource BoolToVis}}" Margin="16,0,0,0">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding RefreshedAtText}" VerticalAlignment="Center"
+                               Foreground="{StaticResource M3Outline}" Margin="12,0,0,0" />
+                    <ComboBox Width="240" VerticalAlignment="Center"
+                              ItemsSource="{Binding RepoFilters}" SelectedItem="{Binding SelectedRepo}" />
+                </DockPanel>
+
+                <DockPanel Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}" Margin="16,0,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="新增服务" Style="{StaticResource M3TonalButton}" Margin="0,0,8,0" Click="Maintain_Click" />
+                        <Button Content="一键刷新" Style="{StaticResource M3OutlinedButton}" Click="RefreshServices_Click" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="FilterAllButton" Content="全部" Tag="all" Click="Filter_Click" />
+                        <Button x:Name="FilterRunningButton" Content="运行中" Tag="running" Click="Filter_Click" />
+                        <Button x:Name="FilterStartingButton" Content="启动中" Tag="starting" Click="Filter_Click" />
+                        <Button x:Name="FilterStoppedButton" Content="已停止" Tag="stopped" Click="Filter_Click" />
+                        <Button x:Name="FilterErrorButton" Content="异常" Tag="error" Click="Filter_Click" />
+                    </StackPanel>
+                </DockPanel>
+            </DockPanel>
         </Border>
 
-        <Grid Margin="12">
+        <Grid Margin="16,0,16,16">
+            <!-- Board view -->
             <Grid Visibility="{Binding ShowBoard, Converter={StaticResource BoolToVis}}">
                 <DockPanel>
-                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <TextBlock Text="跟踪仓" VerticalAlignment="Center" Foreground="{StaticResource TextSecondary}" Margin="0,0,8,0" />
-                        <ComboBox Width="220" ItemsSource="{Binding RepoFilters}" SelectedItem="{Binding SelectedRepo}" />
-                        <TextBlock Text="{Binding BoardHint}" Margin="12,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{StaticResource TextMuted}" />
-                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding BoardHint}" Margin="0,0,0,8"
+                               Foreground="{StaticResource M3OnSurfaceVariant}"
+                               Visibility="{Binding BoardHint, Converter={StaticResource EmptyToVis}}" />
                     <ItemsControl ItemsSource="{Binding Columns}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -60,27 +98,61 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Style="{StaticResource CardSurface}" Margin="0,0,8,0">
+                                <Border Background="{StaticResource M3Tonal}" CornerRadius="20" Padding="10" Margin="0,0,10,0">
                                     <DockPanel>
-                                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                                            <TextBlock Text="{Binding CountText}" DockPanel.Dock="Right"
-                                                       Foreground="{StaticResource TextMuted}" />
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
-                                                       Foreground="{StaticResource TextPrimary}" />
-                                        </DockPanel>
+                                        <Border DockPanel.Dock="Top" CornerRadius="15" Padding="10,6" Margin="0,0,0,10"
+                                                Background="{Binding HeaderBackground}">
+                                            <DockPanel>
+                                                <Border DockPanel.Dock="Right" Background="#CCFFFFFF" CornerRadius="10" Padding="8,1">
+                                                    <TextBlock Text="{Binding CountText}" FontWeight="SemiBold"
+                                                               Foreground="{Binding HeaderForeground}" />
+                                                </Border>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="8" Height="8" Fill="{Binding AccentBrush}"
+                                                             VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                                               Foreground="{Binding HeaderForeground}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
                                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                                             <ItemsControl ItemsSource="{Binding VisibleCards}">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border Background="#FF1B1C22" CornerRadius="6" Padding="8,6" Margin="0,0,0,6"
-                                                                Cursor="Hand" MouseLeftButtonUp="IssueCard_Click" Tag="{Binding Url}">
+                                                        <Border Background="{StaticResource M3Card}" CornerRadius="16"
+                                                                BorderBrush="{StaticResource M3Hairline}" BorderThickness="1"
+                                                                Padding="12,10" Margin="0,0,0,8" Cursor="Hand"
+                                                                MouseLeftButtonUp="IssueCard_Click" Tag="{Binding Url}">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Style.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter Property="BorderBrush" Value="{StaticResource M3Primary}" />
+                                                                            <Setter Property="Background" Value="#FCFDFF" />
+                                                                        </Trigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
                                                             <StackPanel>
-                                                                <TextBlock Text="{Binding NumberText}" FontSize="10"
-                                                                           Foreground="{StaticResource AccentSoft}" />
+                                                                <DockPanel Margin="0,0,0,6">
+                                                                    <Border Background="{StaticResource M3Tonal}" CornerRadius="8"
+                                                                            Padding="6,2" HorizontalAlignment="Left">
+                                                                        <TextBlock Text="{Binding NumberText}"
+                                                                                   FontFamily="{StaticResource M3Mono}"
+                                                                                   FontSize="12" FontWeight="SemiBold"
+                                                                                   Foreground="{StaticResource M3Primary}" />
+                                                                    </Border>
+                                                                    <TextBlock Text="{Binding RepoName}" Margin="8,0,0,0"
+                                                                               VerticalAlignment="Center"
+                                                                               Foreground="{StaticResource M3OnSurfaceVariant}"
+                                                                               TextTrimming="CharacterEllipsis" />
+                                                                </DockPanel>
                                                                 <TextBlock Text="{Binding Title}" TextWrapping="Wrap"
-                                                                           Foreground="{StaticResource TextPrimary}" />
-                                                                <TextBlock Text="{Binding MetaText}" FontSize="10"
-                                                                           Foreground="{StaticResource TextMuted}" />
+                                                                           FontSize="13.5" MaxHeight="58"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           Foreground="{StaticResource M3OnSurface}" />
+                                                                <TextBlock Text="{Binding MetaText}" FontSize="11.5" Margin="0,8,0,0"
+                                                                           Foreground="{StaticResource M3Outline}" />
                                                             </StackPanel>
                                                         </Border>
                                                     </DataTemplate>
@@ -95,63 +167,50 @@
                 </DockPanel>
             </Grid>
 
+            <!-- Services view: list + detail/log -->
             <Grid Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="180" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="340" />
+                    <ColumnDefinition Width="65*" MinWidth="360" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="35*" MinWidth="280" />
                 </Grid.ColumnDefinitions>
 
-                <Border Grid.Column="0" Style="{StaticResource CardSurface}" Margin="0,0,8,0">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Top" Text="状态筛选" FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextPrimary}" Margin="0,0,0,8" />
-                        <StackPanel DockPanel.Dock="Top">
-                            <Button Content="全部" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Tag="all" Click="Filter_Click" />
-                            <Button Content="运行中" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Tag="running" Click="Filter_Click" />
-                            <Button Content="启动中" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Tag="starting" Click="Filter_Click" />
-                            <Button Content="已停止" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Tag="stopped" Click="Filter_Click" />
-                            <Button Content="异常" Style="{StaticResource GhostButton}" Margin="0,0,0,10" Tag="error" Click="Filter_Click" />
-                            <Button Content="全部启动" Style="{StaticResource PrimaryButton}" Margin="0,0,0,4" Click="StartAll_Click" />
-                            <Button Content="全部停止" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Click="StopAll_Click" />
-                            <Button Content="刷新" Style="{StaticResource GhostButton}" Margin="0,0,0,4" Click="RefreshServices_Click" />
-                            <Button Content="维护服务" Style="{StaticResource GhostButton}" Click="Maintain_Click" />
-                        </StackPanel>
-                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding ServicesHint}" TextWrapping="Wrap"
-                                   Foreground="{StaticResource TextMuted}" FontSize="10" Margin="0,8,0,0" />
-                    </DockPanel>
-                </Border>
-
-                <Border Grid.Column="1" Style="{StaticResource CardSurface}" Margin="0,0,8,0">
+                <DockPanel Grid.Column="0">
+                    <TextBlock DockPanel.Dock="Bottom" Text="{Binding ServicesHint}" TextWrapping="Wrap"
+                               Foreground="{StaticResource M3Outline}" FontSize="12" Margin="0,8,0,0" />
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding VisibleServices}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="#FF1B1C22" CornerRadius="6" Padding="8" Margin="0,0,0,6"
+                                    <Border Background="{Binding CardBackground}" CornerRadius="16"
+                                            BorderBrush="{Binding SelectBorder}" BorderThickness="{Binding SelectThickness}"
+                                            Padding="12,10" Margin="0,0,8,8" Cursor="Hand"
                                             MouseLeftButtonUp="ServiceCard_Click" Tag="{Binding Key}">
                                         <DockPanel>
-                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                <Button Content="启动" Style="{StaticResource GhostButton}" Margin="0,0,4,0"
-                                                        Tag="{Binding Key}" Click="StartOne_Click" />
-                                                <Button Content="停止" Style="{StaticResource GhostButton}" Margin="0,0,4,0"
-                                                        Tag="{Binding Key}" Click="StopOne_Click" />
-                                                <Button Content="重启" Style="{StaticResource GhostButton}"
-                                                        Tag="{Binding Key}" Click="RestartOne_Click" />
-                                            </StackPanel>
+                                            <Border DockPanel.Dock="Right" CornerRadius="12" Padding="8,3"
+                                                    Background="{Binding StatusBackground}" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding KindText}" FontSize="12" FontWeight="SemiBold"
+                                                           Foreground="{Binding StatusForeground}" />
+                                            </Border>
                                             <StackPanel>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Ellipse Width="8" Height="8" Fill="{Binding DotBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
-                                                    <TextBlock Text="{Binding KindText}" Margin="8,0,0,0" Foreground="{StaticResource TextSecondary}" />
+                                                    <Ellipse Width="9" Height="9" Fill="{Binding DotBrush}"
+                                                             Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource M3OnSurface}" />
+                                                    <Border Background="{StaticResource M3Tonal}" CornerRadius="8"
+                                                            Padding="6,1" Margin="8,0,0,0">
+                                                        <TextBlock Text="{Binding PortText}" FontFamily="{StaticResource M3Mono}"
+                                                                   FontSize="12" Foreground="{StaticResource M3Primary}" />
+                                                    </Border>
                                                 </StackPanel>
-                                                <TextBlock Foreground="{StaticResource TextMuted}" FontSize="10"
-                                                           Text="{Binding Group, StringFormat=分组 {0}}" />
-                                                <TextBlock Foreground="{StaticResource TextMuted}" FontSize="10">
-                                                    <Run Text="端口 " /><Run Text="{Binding PortText}" />
-                                                    <Run Text="  PID " /><Run Text="{Binding PidText}" />
-                                                    <Run Text="  依赖 " /><Run Text="{Binding DepsText}" />
+                                                <TextBlock Margin="17,4,0,0" FontSize="12"
+                                                           Foreground="{StaticResource M3OnSurfaceVariant}">
+                                                    <Run Text="PID " /><Run Text="{Binding PidText}" FontFamily="Cascadia Mono, Consolas" />
+                                                    <Run Text="  ·  依赖 " /><Run Text="{Binding DepsText}" />
                                                 </TextBlock>
-                                                <TextBlock Text="{Binding FailReason}" Foreground="{StaticResource DangerBrush}" FontSize="10"
+                                                <TextBlock Text="{Binding FailReason}" Foreground="{StaticResource M3OnBlocked}"
+                                                           FontSize="12" Margin="17,2,0,0"
                                                            Visibility="{Binding HasFail, Converter={StaticResource BoolToVis}}" />
                                             </StackPanel>
                                         </DockPanel>
@@ -160,27 +219,59 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
-                </Border>
+                </DockPanel>
 
-                <Border Grid.Column="2" Style="{StaticResource CardSurface}">
+                <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch"
+                              Background="Transparent" ResizeBehavior="PreviousAndNext" />
+
+                <Border Grid.Column="2" Background="{StaticResource M3Tonal}" CornerRadius="20" Padding="14">
                     <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Right" CornerRadius="12" Padding="8,3"
+                                        Background="{Binding SelectedService.StatusBackground}"
+                                        Visibility="{Binding HasSelectedService, Converter={StaticResource BoolToVis}}">
+                                    <TextBlock Text="{Binding SelectedService.KindText}" FontWeight="SemiBold"
+                                               Foreground="{Binding SelectedService.StatusForeground}" />
+                                </Border>
+                                <TextBlock Text="{Binding SelectedService.Name}" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{StaticResource M3OnSurface}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Margin="0,6,0,10" Foreground="{StaticResource M3OnSurfaceVariant}" FontSize="12">
+                                <Run Text="端口 " /><Run Text="{Binding SelectedService.PortText}" FontFamily="Cascadia Mono, Consolas" />
+                                <Run Text="   PID " /><Run Text="{Binding SelectedService.PidText}" FontFamily="Cascadia Mono, Consolas" />
+                                <Run Text="   依赖 " /><Run Text="{Binding SelectedService.DepsText}" />
+                            </TextBlock>
+                            <WrapPanel>
+                                <Button Content="启动" Style="{StaticResource M3FilledButton}" Margin="0,0,6,6" Click="StartSelected_Click" />
+                                <Button Content="停止" Style="{StaticResource M3OutlinedButton}" Margin="0,0,6,6" Click="StopSelected_Click" />
+                                <Button Content="重启" Style="{StaticResource M3TonalButton}" Margin="0,0,6,6" Click="RestartSelected_Click" />
+                                <Button Content="编辑" Style="{StaticResource M3OutlinedButton}" Margin="0,0,6,6" Click="Maintain_Click" />
+                                <Button Content="打开日志目录" Style="{StaticResource M3OutlinedButton}" Margin="0,0,6,6" Click="OpenLogDir_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Button Content="复制" Style="{StaticResource GhostButton}" Margin="0,0,4,0" Click="CopyLog_Click" />
-                                <Button Content="打开日志" Style="{StaticResource GhostButton}" Click="OpenLog_Click" />
+                                <Button Content="清空" Style="{StaticResource M3OutlinedButton}" Margin="0,0,6,0" Click="ClearLog_Click" />
+                                <Button Content="刷新日志" Style="{StaticResource M3TonalButton}" Margin="0,0,6,0" Click="ReloadLog_Click" />
+                                <Button Content="复制" Style="{StaticResource M3OutlinedButton}" Click="CopyLog_Click" />
                             </StackPanel>
-                            <TextBlock Text="实时日志" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center" />
+                            <TextBlock Text="实时日志" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{StaticResource M3OnSurface}" />
                         </DockPanel>
-                        <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <ItemsControl ItemsSource="{Binding LogLines}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Text}" Foreground="{Binding Foreground}"
-                                                   TextWrapping="Wrap" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                        <Border Background="{StaticResource M3Card}" CornerRadius="16"
+                                BorderBrush="{StaticResource M3Hairline}" BorderThickness="1" Padding="10">
+                            <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding LogLines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Text}" Foreground="{Binding Foreground}"
+                                                       TextWrapping="Wrap" FontFamily="{StaticResource M3Mono}" FontSize="12" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
                     </DockPanel>
                 </Border>
             </Grid>

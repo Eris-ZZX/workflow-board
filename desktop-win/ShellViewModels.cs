@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Media;
 using WorkflowBoard.Core.Board;
 using WorkflowBoard.Core.Services;
@@ -13,11 +14,16 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     string _gatewayText = "网关 —";
     string _staleHint = "";
     string _serviceOverview = "服务 —";
+    string _serviceRatioText = "—";
+    string _serviceSummaryText = "服务 —";
     string _boardHint = "";
+    string _refreshedAtText = "";
     string _servicesHint = "";
     string _selectedRepo = "全部仓库";
+    string _serviceFilter = "all";
     bool _showBoard = true;
     SpendRingVm _cursorRing = SpendRings.CursorPlaceholder();
+    ServiceCardVm? _selectedService;
 
     public ObservableCollection<SpendRingVm> Rings { get; } = new();
     public ObservableCollection<string> RepoFilters { get; } = new() { "全部仓库" };
@@ -30,7 +36,10 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public string GatewayText { get => _gatewayText; set => Set(ref _gatewayText, value); }
     public string StaleHint { get => _staleHint; set => Set(ref _staleHint, value); }
     public string ServiceOverview { get => _serviceOverview; set => Set(ref _serviceOverview, value); }
+    public string ServiceRatioText { get => _serviceRatioText; set => Set(ref _serviceRatioText, value); }
+    public string ServiceSummaryText { get => _serviceSummaryText; set => Set(ref _serviceSummaryText, value); }
     public string BoardHint { get => _boardHint; set => Set(ref _boardHint, value); }
+    public string RefreshedAtText { get => _refreshedAtText; set => Set(ref _refreshedAtText, value); }
     public string ServicesHint { get => _servicesHint; set => Set(ref _servicesHint, value); }
     public string SelectedRepo
     {
@@ -53,8 +62,50 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public bool ShowServices => !_showBoard;
     public SpendRingVm CursorRing { get => _cursorRing; set => Set(ref _cursorRing, value); }
 
-    public string ServiceFilter { get; set; } = "all";
-    public string? SelectedServiceKey { get; set; }
+    public string ServiceFilter
+    {
+        get => _serviceFilter;
+        set
+        {
+            if (!Set(ref _serviceFilter, value)) return;
+            Raise(nameof(FilterAll));
+            Raise(nameof(FilterRunning));
+            Raise(nameof(FilterStarting));
+            Raise(nameof(FilterStopped));
+            Raise(nameof(FilterError));
+        }
+    }
+    public bool FilterAll => ServiceFilter == "all";
+    public bool FilterRunning => ServiceFilter == "running";
+    public bool FilterStarting => ServiceFilter == "starting";
+    public bool FilterStopped => ServiceFilter == "stopped";
+    public bool FilterError => ServiceFilter == "error";
+
+    public string? SelectedServiceKey
+    {
+        get => _selectedService?.Key;
+        set
+        {
+            var match = Services.FirstOrDefault(s => string.Equals(s.Key, value, StringComparison.OrdinalIgnoreCase));
+            SelectedService = match;
+        }
+    }
+
+    public ServiceCardVm? SelectedService
+    {
+        get => _selectedService;
+        set
+        {
+            if (ReferenceEquals(_selectedService, value)) return;
+            if (_selectedService != null) _selectedService.IsSelected = false;
+            _selectedService = value;
+            if (_selectedService != null) _selectedService.IsSelected = true;
+            Raise(nameof(SelectedService));
+            Raise(nameof(SelectedServiceKey));
+            Raise(nameof(HasSelectedService));
+        }
+    }
+    public bool HasSelectedService => SelectedService != null;
 
     public void ApplyBoard(BoardSnapshot board)
     {
@@ -77,6 +128,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         }
         ApplyRepoFilter();
         BoardHint = board.Total == 0 ? "当前没有可展示的 Issue" : "";
+        RefreshedAtText = "刷新于 " + DateTime.Now.ToString("HH:mm:ss");
     }
 
     public void ApplyBoardFailure(string message)
@@ -133,13 +185,18 @@ public sealed class ShellViewModel : INotifyPropertyChanged
             Services.Add(ServiceCardVm.From(info, def));
         }
         var running = infos.Count(i => i.Kind == ServiceKind.Running);
+        ServiceRatioText = infos.Count == 0 ? "0/0" : $"{running}/{infos.Count}";
         ServiceOverview = infos.Count == 0 ? "服务 0/0" : $"服务 {running}/{infos.Count}";
+        ServiceSummaryText = infos.Count == 0 ? "服务 0/0" : $"服务 {running}/{infos.Count} 运行中";
         ServicesHint = hint;
         ApplyServiceFilter();
         if (selected != null && Services.All(s => s.Key != selected))
             SelectedServiceKey = Services.FirstOrDefault()?.Key;
         else
             SelectedServiceKey = selected ?? Services.FirstOrDefault()?.Key;
+        foreach (var card in Services)
+            card.IsSelected = string.Equals(card.Key, SelectedServiceKey, StringComparison.OrdinalIgnoreCase);
+        SelectedService = Services.FirstOrDefault(s => s.IsSelected);
     }
 
     public void ApplyServiceFilter()
@@ -196,9 +253,45 @@ public sealed class BoardColumnVm : INotifyPropertyChanged
 {
     public string Key { get; init; } = "";
     public string Title { get; init; } = "";
+    public string ShortTitle => Key switch
+    {
+        "doing" => "进行",
+        "review" => "评审",
+        "done" => "完成",
+        "blocked" => "阻塞",
+        _ => "待办",
+    };
     public ObservableCollection<IssueCardVm> AllCards { get; } = new();
     public ObservableCollection<IssueCardVm> VisibleCards { get; } = new();
-    public string CountText => VisibleCards.Count.ToString();
+    public int Count => VisibleCards.Count;
+    public string CountText => Count.ToString();
+    public bool IsZero => Count == 0;
+    public Brush CapsuleBackground => IsZero ? M3Brushes.Tonal : HeaderBackground;
+    public Brush CapsuleForeground => IsZero ? M3Brushes.Outline : HeaderForeground;
+    public Brush HeaderBackground => Key switch
+    {
+        "doing" => M3Brushes.PrimaryContainer,
+        "review" => M3Brushes.ReviewContainer,
+        "done" => M3Brushes.DoneContainer,
+        "blocked" => M3Brushes.BlockedContainer,
+        _ => M3Brushes.NeutralContainer,
+    };
+    public Brush HeaderForeground => Key switch
+    {
+        "doing" => M3Brushes.OnPrimaryContainer,
+        "review" => M3Brushes.OnReview,
+        "done" => M3Brushes.OnDone,
+        "blocked" => M3Brushes.OnBlocked,
+        _ => M3Brushes.OnNeutral,
+    };
+    public Brush AccentBrush => Key switch
+    {
+        "doing" => M3Brushes.Primary,
+        "review" => M3Brushes.OnReview,
+        "done" => M3Brushes.OnDone,
+        "blocked" => M3Brushes.OnBlocked,
+        _ => M3Brushes.OnSurfaceVariant,
+    };
 
     public void ApplyFilter(string repo)
     {
@@ -208,7 +301,11 @@ public sealed class BoardColumnVm : INotifyPropertyChanged
             if (repo == "全部仓库" || card.RepoName == repo)
                 VisibleCards.Add(card);
         }
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Count)));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CountText)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsZero)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CapsuleBackground)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CapsuleForeground)));
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -229,8 +326,16 @@ public sealed class IssueCardVm
         Title = row.Title,
         RepoName = row.RepoName,
         Url = row.Url,
-        MetaText = $"{row.RepoName} · {row.State} · {ShortTime(row.UpdatedAt)}",
+        MetaText = FormatMeta(row),
     };
+
+    static string FormatMeta(BoardIssue row)
+    {
+        var pr = row.LinkedPRs.Count == 0
+            ? ""
+            : "PR " + string.Join(" ", row.LinkedPRs.Select(n => "#" + n)) + " · ";
+        return pr + row.State + " · " + ShortTime(row.UpdatedAt);
+    }
 
     static string ShortTime(string? iso)
     {
@@ -239,8 +344,10 @@ public sealed class IssueCardVm
     }
 }
 
-public sealed class ServiceCardVm
+public sealed class ServiceCardVm : INotifyPropertyChanged
 {
+    bool _isSelected;
+
     public string Key { get; init; } = "";
     public string Name { get; init; } = "";
     public string Group { get; init; } = "";
@@ -251,7 +358,27 @@ public sealed class ServiceCardVm
     public string KindKey { get; init; } = "stopped";
     public string KindText { get; init; } = "";
     public Brush DotBrush { get; init; } = Brushes.Gray;
+    public Brush StatusBackground { get; init; } = M3Brushes.NeutralContainer;
+    public Brush StatusForeground { get; init; } = M3Brushes.OnNeutral;
+    public Brush CardBackground { get; init; } = M3Brushes.Card;
     public bool HasFail => !string.IsNullOrWhiteSpace(FailReason);
+    public bool IsRunning => KindKey == "running";
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value) return;
+            _isSelected = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectBorder)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectThickness)));
+        }
+    }
+    public Brush SelectBorder => IsSelected ? M3Brushes.Primary : M3Brushes.Hairline;
+    public Thickness SelectThickness => IsSelected ? new Thickness(2) : new Thickness(1);
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 
     public static ServiceCardVm From(ServiceInfo info, ServiceDef? def)
     {
@@ -281,15 +408,53 @@ public sealed class ServiceCardVm
             },
             DotBrush = kind switch
             {
-                ServiceKind.Running => BrushOf("#2FC7A4"),
-                ServiceKind.Starting => BrushOf("#F0A93B"),
-                ServiceKind.Error => BrushOf("#F2685E"),
-                _ => BrushOf("#7C8291"),
+                ServiceKind.Running => M3Brushes.OnDone,
+                ServiceKind.Starting => M3Brushes.OnReview,
+                ServiceKind.Error => M3Brushes.OnBlocked,
+                _ => M3Brushes.Outline,
             },
+            StatusBackground = kind switch
+            {
+                ServiceKind.Running => M3Brushes.DoneContainer,
+                ServiceKind.Starting => M3Brushes.ReviewContainer,
+                ServiceKind.Error => M3Brushes.BlockedContainer,
+                _ => M3Brushes.NeutralContainer,
+            },
+            StatusForeground = kind switch
+            {
+                ServiceKind.Running => M3Brushes.OnDone,
+                ServiceKind.Starting => M3Brushes.OnReview,
+                ServiceKind.Error => M3Brushes.OnBlocked,
+                _ => M3Brushes.OnSurfaceVariant,
+            },
+            CardBackground = kind == ServiceKind.Running ? M3Brushes.RunningCard : M3Brushes.Card,
         };
     }
 
-    static Brush BrushOf(string hex)
+}
+
+internal static class M3Brushes
+{
+    public static readonly Brush Tonal = Freeze("#EDF2FA");
+    public static readonly Brush Card = Freeze("#FFFFFF");
+    public static readonly Brush RunningCard = Freeze("#F3FBF5");
+    public static readonly Brush Primary = Freeze("#0B57D0");
+    public static readonly Brush PrimaryContainer = Freeze("#D3E3FD");
+    public static readonly Brush OnPrimaryContainer = Freeze("#041E49");
+    public static readonly Brush OnSurface = Freeze("#1B1B1F");
+    public static readonly Brush OnSurfaceVariant = Freeze("#44474E");
+    public static readonly Brush Outline = Freeze("#74777F");
+    public static readonly Brush Hairline = Freeze("#E1E2EC");
+    public static readonly Brush NeutralContainer = Freeze("#E1E2EC");
+    public static readonly Brush OnNeutral = Freeze("#2E3036");
+    public static readonly Brush ReviewContainer = Freeze("#FFDDB3");
+    public static readonly Brush OnReview = Freeze("#452B00");
+    public static readonly Brush DoneContainer = Freeze("#C4EED0");
+    public static readonly Brush OnDone = Freeze("#0A3818");
+    public static readonly Brush BlockedContainer = Freeze("#F9DEDC");
+    public static readonly Brush OnBlocked = Freeze("#8C1D18");
+
+    static Brush Freeze(string hex)
     {
         var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
         if (brush.CanFreeze) brush.Freeze();
@@ -301,12 +466,5 @@ public sealed class LogLineVm
 {
     public string Text { get; init; } = "";
     public bool IsError { get; init; }
-    public Brush Foreground => IsError ? BrushOf("#FF7B70") : BrushOf("#F3F4F8");
-
-    static Brush BrushOf(string hex)
-    {
-        var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
-        if (brush.CanFreeze) brush.Freeze();
-        return brush;
-    }
+    public Brush Foreground => IsError ? M3Brushes.OnBlocked : M3Brushes.OnSurface;
 }

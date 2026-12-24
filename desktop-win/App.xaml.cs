@@ -33,7 +33,12 @@ public partial class App : Application
 
         _host = new AppHost();
         _main = new MainWindow(_host, HideMainToTray, OpenRepos, OpenSecrets, RefreshAllAsync);
-        _edge = new EdgeBarWindow(_main.ViewModel, OpenMainBoard, RefreshAllAsync);
+        _edge = new EdgeBarWindow(
+            _main.ViewModel,
+            OpenMainBoard,
+            RefreshAllAsync,
+            dockLeft: () => _edge?.DockToEdge(right: false),
+            dockRight: () => _edge?.DockToEdge(right: true));
         _edge.Show();
 
         _tray = new TrayIcon(
