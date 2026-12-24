@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace WorkflowBoard.Core.Board;
 
 /// <summary>
-/// Minimal YAML subset parser matching the Node <c>server/yaml.js</c> contract used by repos.yaml.
+/// Minimal YAML subset parser for repos.yaml.
 /// Supports top-level scalars, block lists of maps, and nested scalar lists. Comments and blank lines are skipped.
 /// </summary>
 public static class YamlParser

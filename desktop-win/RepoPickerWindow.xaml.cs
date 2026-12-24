@@ -9,7 +9,7 @@ using WorkflowBoard.Core.Board;
 namespace WorkflowBoard;
 
 /// <summary>
-/// 托盘「配置跟踪仓」弹窗：搜索 + 多选可见 GitHub 仓 → PUT /api/repos → 让主窗口刷新看板。
+/// 托盘「配置跟踪仓」弹窗：搜索 + 多选可见 GitHub 仓 → 写回 repos.yaml → 让主窗口刷新看板。
 /// 保存成功后自动关闭；失败留在弹窗里显示可读原因（网络 / 401 / 校验），可改完再存。
 /// </summary>
 public partial class RepoPickerWindow : Window

@@ -8,7 +8,7 @@ using WorkflowBoard.Core.Workspace;
 
 namespace WorkflowBoard;
 
-/// <summary>In-process Core wiring. Desktop never talks to Node or port 3000.</summary>
+/// <summary>In-process Core wiring for the unified WPF desktop.</summary>
 public sealed class AppHost : IDisposable
 {
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
