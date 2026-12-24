@@ -76,7 +76,7 @@ public partial class EdgeBarWindow : Window
     {
         _docked = true;
         _dockedRight = right;
-        Shell.CornerRadius = right ? new CornerRadius(26, 0, 0, 26) : new CornerRadius(0, 26, 26, 0);
+        Shell.CornerRadius = right ? new CornerRadius(10, 0, 0, 10) : new CornerRadius(0, 10, 10, 0);
         SnapToDockedEdge();
     }
 
@@ -147,7 +147,7 @@ public partial class EdgeBarWindow : Window
         else
         {
             _docked = false;
-            Shell.CornerRadius = new CornerRadius(26);
+            Shell.CornerRadius = new CornerRadius(10);
             ClampIntoWorkArea();
         }
     }
