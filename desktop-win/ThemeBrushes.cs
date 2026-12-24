@@ -45,6 +45,7 @@ internal static class ThemeBrushes
     public static Brush WfDoneSoft => Get("UiWfDoneSoft");
     public static Brush RailSelected => Get("UiRailSelected");
     public static Brush RailSelectedStroke => Get("UiRailSelectedStroke");
+    public static Brush OnAccentSoft => Get("UiOnAccentSoft");
 
     public static Brush AccentFor(string columnKey) => columnKey switch
     {

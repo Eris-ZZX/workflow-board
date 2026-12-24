@@ -176,7 +176,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            CornerRadius="12" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -198,6 +198,7 @@
     <Style x:Key="UiSideAction" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource UiSidebarAction}" />
         <Setter Property="Foreground" Value="{DynamicResource UiSidebarText}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource UiStroke}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
         <Setter Property="FontSize" Value="11.5" />
         <Setter Property="Height" Value="27" />
@@ -208,7 +209,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                            CornerRadius="6" Padding="6,0">
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="6,0">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -219,6 +221,13 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style x:Key="UiSideActionPrimary" TargetType="Button" BasedOn="{StaticResource UiSideAction}">
+        <Setter Property="Background" Value="{DynamicResource UiAccentSoft}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentSoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource UiAccentSoft}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="UiRowFilledButton" TargetType="Button">
@@ -234,7 +243,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -251,14 +260,14 @@
     </Style>
 
     <Style x:Key="UiRowOutlinedButton" TargetType="Button" BasedOn="{StaticResource UiRowFilledButton}">
-        <Setter Property="Background" Value="{DynamicResource UiCard}" />
+        <Setter Property="Background" Value="{DynamicResource UiTonal}" />
         <Setter Property="Foreground" Value="{DynamicResource UiAccent}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource UiInputBorder}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource UiStroke}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4">
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -287,7 +296,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4"
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="11"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
@@ -772,7 +781,7 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
                             BorderBrush="Transparent" BorderThickness="1"
-                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            CornerRadius="12" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -787,7 +796,31 @@
 
     <Style x:Key="UiRailRowSelected" TargetType="Button" BasedOn="{StaticResource UiRailRow}">
         <Setter Property="Background" Value="{DynamicResource UiRailSelected}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentSoft}" />
         <Setter Property="BorderBrush" Value="{DynamicResource UiRailSelectedStroke}" />
+    </Style>
+
+    <Style x:Key="UiEdgeChip" TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource UiTonal}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiTextFaint}" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            CornerRadius="9" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="UiSegTab" TargetType="Button">
@@ -802,7 +835,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                            CornerRadius="5" Padding="{TemplateBinding Padding}" Margin="1">
+                            CornerRadius="15" Padding="{TemplateBinding Padding}" Margin="1">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -817,26 +850,26 @@
 
     <Style x:Key="UiSegTabSelected" TargetType="Button" BasedOn="{StaticResource UiSegTab}">
         <Setter Property="Background" Value="{DynamicResource UiTabSelected}" />
-        <Setter Property="Foreground" Value="{DynamicResource UiText}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentSoft}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="UiGhostIconButton" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource UiTextMuted}" />
-        <Setter Property="Width" Value="26" />
-        <Setter Property="Height" Value="26" />
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="5">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="14">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiHover}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiTonal}" />
                             <Setter Property="Foreground" Value="{DynamicResource UiText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -856,8 +889,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4"
-                            BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="11"
+                            BorderBrush="{DynamicResource UiStroke}" BorderThickness="1">
                         <Path Width="11" Height="11" Stretch="Uniform" Stroke="{TemplateBinding Foreground}"
                               StrokeThickness="1.2" Fill="Transparent"
                               Data="M4,2 H10 V8 M10,2 L3,9 M2,5 V11 H8" />
