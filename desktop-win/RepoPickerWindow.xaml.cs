@@ -3,7 +3,9 @@ using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using WorkflowBoard.Core.Board;
 
 namespace WorkflowBoard;
@@ -38,6 +40,7 @@ public partial class RepoPickerWindow : Window
             }
         };
         Closing += OnClosing;
+        SourceInitialized += (_, _) => NativeMethods.ApplyLightChrome(new WindowInteropHelper(this).Handle);
     }
 
     /// <summary>是否成功保存过（主窗口据此决定要不要提示）。</summary>
@@ -108,6 +111,23 @@ public partial class RepoPickerWindow : Window
             // 立即执行搜索（不等绑定的 350ms 延迟）。
             _vm.Query = SearchBox.Text;
         }
+    }
+
+    private void Window_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            Close();
+        }
+    }
+
+    private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled || ListScroll is null) return;
+        if (ListScroll.IsMouseOver) return;
+        ListScroll.ScrollToVerticalOffset(ListScroll.VerticalOffset - e.Delta);
+        e.Handled = true;
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)

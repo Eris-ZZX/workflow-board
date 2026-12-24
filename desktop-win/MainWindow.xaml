@@ -8,6 +8,7 @@
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource M3Surface}"
         FontFamily="{StaticResource M3Font}" FontSize="13"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
         ShowInTaskbar="True">
     <Window.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVis" />

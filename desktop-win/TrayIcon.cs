@@ -7,7 +7,7 @@ namespace WorkflowBoard;
 
 /// <summary>
 /// 托盘图标与菜单。关窗只隐藏到托盘，只有菜单「退出」才真正结束进程。
-/// 图标在内存里画（32×32 深色圆角底 + 五行状态色条），不依赖外部 .ico 资源。
+/// 图标在内存里画（32×32 浅色圆角底 + 五行状态色条），不依赖外部 .ico 资源。
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
@@ -37,9 +37,9 @@ internal sealed class TrayIcon : IDisposable
         _menu = new WinForms.ContextMenuStrip
         {
             ShowImageMargin = false,
-            Renderer = DarkMenuRenderer.Instance,
-            BackColor = Color.FromArgb(0x23, 0x24, 0x2B),
-            ForeColor = Color.FromArgb(0xF3, 0xF4, 0xF8),
+            Renderer = LightMenuRenderer.Instance,
+            BackColor = Color.FromArgb(0xFF, 0xFF, 0xFF),
+            ForeColor = Color.FromArgb(0x1B, 0x1B, 0x1F),
             Font = new Font("Microsoft YaHei UI", 9f),
         };
 
@@ -109,18 +109,20 @@ internal sealed class TrayIcon : IDisposable
             g.Clear(Color.Transparent);
 
             using (var path = RoundedRect(new Rectangle(1, 1, size - 2, size - 2), 7))
-            using (var bg = new SolidBrush(Color.FromArgb(255, 0x1B, 0x1C, 0x22)))
+            using (var bg = new SolidBrush(Color.FromArgb(255, 0xED, 0xF2, 0xFA)))
+            using (var stroke = new Pen(Color.FromArgb(255, 0xE1, 0xE2, 0xEC)))
             {
                 g.FillPath(bg, path);
+                g.DrawPath(stroke, path);
             }
 
             var accents = new[]
             {
-                Color.FromArgb(0x4C, 0x8D, 0xFF),
-                Color.FromArgb(0xF0, 0xA9, 0x3B),
-                Color.FromArgb(0xA7, 0x8B, 0xFA),
-                Color.FromArgb(0x2F, 0xC7, 0xA4),
-                Color.FromArgb(0xF2, 0x68, 0x5E),
+                Color.FromArgb(0x0B, 0x57, 0xD0),
+                Color.FromArgb(0x45, 0x2B, 0x00),
+                Color.FromArgb(0x04, 0x1E, 0x49),
+                Color.FromArgb(0x0A, 0x38, 0x18),
+                Color.FromArgb(0x8C, 0x1D, 0x18),
             };
 
             for (var i = 0; i < accents.Length; i++)
@@ -165,13 +167,13 @@ internal sealed class TrayIcon : IDisposable
         _menu.Dispose();
     }
 
-    sealed class DarkMenuRenderer : WinForms.ToolStripProfessionalRenderer
+    sealed class LightMenuRenderer : WinForms.ToolStripProfessionalRenderer
     {
-        internal static readonly DarkMenuRenderer Instance = new();
+        internal static readonly LightMenuRenderer Instance = new();
 
-        static readonly Color MenuBg = Color.FromArgb(0x23, 0x24, 0x2B);
-        static readonly Color HoverBg = Color.FromArgb(0x33, 0x35, 0x40);
-        static readonly Color TextFg = Color.FromArgb(0xF3, 0xF4, 0xF8);
+        static readonly Color MenuBg = Color.FromArgb(0xFF, 0xFF, 0xFF);
+        static readonly Color HoverBg = Color.FromArgb(0xED, 0xF2, 0xFA);
+        static readonly Color TextFg = Color.FromArgb(0x1B, 0x1B, 0x1F);
 
         protected override void OnRenderToolStripBackground(WinForms.ToolStripRenderEventArgs e)
         {
@@ -195,7 +197,7 @@ internal sealed class TrayIcon : IDisposable
         protected override void OnRenderSeparator(WinForms.ToolStripSeparatorRenderEventArgs e)
         {
             var y = e.Item.Height / 2;
-            using var pen = new Pen(Color.FromArgb(0x34, 0x36, 0x3F));
+            using var pen = new Pen(Color.FromArgb(0xE1, 0xE2, 0xEC));
             e.Graphics.DrawLine(pen, 8, y, e.Item.Width - 8, y);
         }
     }

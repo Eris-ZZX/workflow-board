@@ -154,7 +154,7 @@ pc.bat restart <key或name>
 
 - **单一托盘**：打开主窗口、显示/隐藏贴边条、贴左/贴右、立即刷新、配置跟踪仓、密钥配置、开机自启、退出
 - **贴边状态条**：常驻左/右边缘，无任务栏图标；可拖拽，距左右边缘 ≤12px 自动吸附。展示五列计数与服务运行概览（如 `3/10`）。点击打开合并主窗口
-- **合并主窗口**：深色主题。顶栏含 Cursor 花费圆环、网关余额、`stale` 提示、服务概览、刷新、跟踪仓与密钥配置。Tab 切换工作流五列看板与端口服务三栏面板
+- **合并主窗口**：Material 3 浅色主题。顶栏含 Cursor 花费圆环、网关余额、`stale` 提示、服务概览、刷新、跟踪仓与密钥配置。Tab 切换工作流五列看板与端口服务三栏面板
 - 密钥写入 `%LocalAppData%\WorkflowBoard\secrets.json`（DPAPI）
 - 开机自启写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WorkflowBoard`
 
