@@ -1,0 +1,43 @@
+# 端到端自测用的最小配置（不参与生产）
+# doneClosedDays：「已完成」列额外保留 closed 天数（缺省 14；env DONE_CLOSED_DAYS 优先）
+doneClosedDays: 14
+
+repos:
+  - id: qe-workbench
+    name: QE工作台
+    owner: Eris-ZZX
+    repo: scq-ai-workbench
+    labels:
+      - wf:backlog
+      - wf:doing
+      - wf:review
+      - wf:done
+      - wf:blocked
+
+  - id: pqe-platform
+    name: PQE/问题平台
+    owner: Eris-ZZX
+    repo: PQE-platform
+    labels:
+      - wf:backlog
+      - wf:doing
+      - wf:review
+      - wf:done
+      - wf:blocked
+
+columns:
+  - key: backlog
+    title: 待办
+    label: wf:backlog
+  - key: doing
+    title: 进行中
+    label: wf:doing
+  - key: review
+    title: 评审中
+    label: wf:review
+  - key: done
+    title: 已完成
+    label: wf:done
+  - key: blocked
+    title: 阻塞
+    label: wf:blocked

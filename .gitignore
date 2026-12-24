@@ -13,3 +13,17 @@ desktop-win/obj/
 desktop-win/App.xaml.g.cs
 *.user
 *.suo
+
+# .NET Core / tests
+Core/bin/
+Core/obj/
+Core.Tests/bin/
+Core.Tests/obj/
+[Bb]in/
+[Oo]bj/
+
+# 本机服务运行态（个人路径与日志不得入库）
+services.json
+services.json.bak
+services.json.tmp
+logs/
