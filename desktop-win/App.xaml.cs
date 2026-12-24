@@ -68,9 +68,9 @@ public partial class App : Application
         var runtime = new ServiceRuntime(WorkspacePaths.ServicesRootDir(loc), configPath: loc.Path);
         var result = ServiceCli.Execute(request, runtime);
         if (!string.IsNullOrEmpty(result.Output))
-            Console.WriteLine(result.Output);
+            ConsoleAttach.WriteLine(result.Output);
         if (!loc.Exists && request.Command is CliCommand.TestOpen or CliCommand.Status or CliCommand.List)
-            Console.WriteLine(loc.MissingHint);
+            ConsoleAttach.WriteLine(loc.MissingHint);
         return result.ExitCode;
     }
 

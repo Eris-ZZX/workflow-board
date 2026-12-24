@@ -16,26 +16,28 @@ if "%~1"=="" (
 
 chcp 65001 >nul
 
+REM GUI subsystem exe: cmd does not wait unless start /wait is used.
+REM /b keeps the same console so redirected stdout is inherited.
 if /I "%~1"=="status" (
-  "%EXE%" --test-open
+  start /wait /b "" "%EXE%" --test-open
   exit /b %ERRORLEVEL%
 )
 if /I "%~1"=="list" (
-  "%EXE%" --test-open
+  start /wait /b "" "%EXE%" --test-open
   exit /b %ERRORLEVEL%
 )
 if /I "%~1"=="start" (
-  "%EXE%" --start %2
+  start /wait /b "" "%EXE%" --start %2
   exit /b %ERRORLEVEL%
 )
 if /I "%~1"=="stop" (
-  "%EXE%" --stop %2
+  start /wait /b "" "%EXE%" --stop %2
   exit /b %ERRORLEVEL%
 )
 if /I "%~1"=="restart" (
-  "%EXE%" --restart %2
+  start /wait /b "" "%EXE%" --restart %2
   exit /b %ERRORLEVEL%
 )
 
-"%EXE%" %*
+start /wait /b "" "%EXE%" %*
 exit /b %ERRORLEVEL%
