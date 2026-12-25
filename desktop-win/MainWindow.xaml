@@ -317,62 +317,137 @@
                         </DockPanel>
                         <TextBlock DockPanel.Dock="Bottom" Text="{Binding ServicesHint}" TextWrapping="Wrap"
                                    Foreground="{DynamicResource UiTextFaint}" FontSize="11" Margin="0,4,0,0" />
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding VisibleServices}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Height="28" CornerRadius="10" Margin="0,0,0,3"
-                                                Padding="0" Cursor="Hand"
-                                                MouseLeftButtonUp="ServiceCard_Click" Tag="{Binding Key}"
-                                                ToolTip="{Binding StatusHint}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="{Binding CardBackground}" />
-                                                    <Setter Property="BorderBrush" Value="{Binding SelectBorder}" />
-                                                    <Setter Property="BorderThickness" Value="1" />
-                                                    <Style.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter Property="BorderBrush" Value="{DynamicResource UiAccent}" />
-                                                            <Setter Property="Background" Value="{DynamicResource UiCardHover}" />
-                                                        </Trigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <DockPanel>
-                                                <Border DockPanel.Dock="Left" Width="3" Margin="0,5,6,5" CornerRadius="1.5"
-                                                        Background="{Binding SelectAccent}" />
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
-                                                    <Button Content="启动" Style="{StaticResource UiRowFilledButton}"
-                                                            Tag="{Binding Key}" Click="StartRow_Click"
-                                                            Visibility="{Binding CanStart, Converter={StaticResource BoolToVis}}" />
-                                                    <Button Content="重启" Style="{StaticResource UiRowOutlinedButton}"
-                                                            Tag="{Binding Key}" Click="RestartRow_Click"
-                                                            IsEnabled="{Binding CanRestart}"
-                                                            Visibility="{Binding ShowRestart, Converter={StaticResource BoolToVis}}" />
-                                                    <Button Content="停止" Style="{StaticResource UiRowStopButton}"
-                                                            Tag="{Binding Key}" Click="StopRow_Click"
-                                                            IsEnabled="{Binding CanStop}" />
-                                                    <Button Content="打开" Style="{StaticResource UiRowOpenButton}"
-                                                            Tag="{Binding Key}" Click="OpenRow_Click"
-                                                            IsEnabled="{Binding CanOpen}" />
-                                                </StackPanel>
-                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
-                                                    <Ellipse Width="6" Height="6" Fill="{Binding DotBrush}"
-                                                             Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"
-                                                               Foreground="{DynamicResource UiText}"
-                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding PortLabel}" Margin="6,0,0,0"
-                                                               FontFamily="{StaticResource UiMono}" FontSize="11"
-                                                               Foreground="{DynamicResource UiTextFaint}"
-                                                               VerticalAlignment="Center" />
-                                                </StackPanel>
-                                            </DockPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                        <Border Background="{DynamicResource UiCard}" CornerRadius="16"
+                                BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.06"
+                                                  Direction="270" Color="{DynamicResource UiShadowColor}" />
+                            </Border.Effect>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl ItemsSource="{Binding ServiceGroups}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <Border Background="{DynamicResource UiSectionHeader}"
+                                                        Padding="14,8,12,6"
+                                                        BorderBrush="{DynamicResource UiHairline}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="BorderThickness" Value="0,0,0,1" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsFirst}" Value="False">
+                                                                    <Setter Property="BorderThickness" Value="0,1,0,1" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding ActionHeader}"
+                                                                   FontSize="11" VerticalAlignment="Center"
+                                                                   Foreground="{DynamicResource UiTextFaint}" />
+                                                        <TextBlock Text="{Binding Title}" FontSize="11" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource UiTextFaint}"
+                                                                   VerticalAlignment="Center" />
+                                                    </DockPanel>
+                                                </Border>
+                                                <ItemsControl ItemsSource="{Binding Items}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Padding="14,8,12,8" Cursor="Hand"
+                                                                    MouseLeftButtonUp="ServiceCard_Click" Tag="{Binding Key}"
+                                                                    ToolTip="{Binding StatusHint}"
+                                                                    BorderBrush="{DynamicResource UiHairline}">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Background" Value="{Binding RowBackground}" />
+                                                                        <Setter Property="BorderThickness" Value="0" />
+                                                                        <Style.Triggers>
+                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                <Setter Property="Background" Value="{DynamicResource UiHover}" />
+                                                                            </Trigger>
+                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                <Setter Property="Background" Value="{DynamicResource UiRowSelectedBg}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding ShowDivider}" Value="True">
+                                                                                <Setter Property="BorderThickness" Value="0,0,0,1" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <DockPanel>
+                                                                    <Border DockPanel.Dock="Left" Width="3.5" Margin="0,5,8,5"
+                                                                            CornerRadius="0,3,3,0"
+                                                                            Background="{Binding SelectAccent}" />
+                                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                                                                VerticalAlignment="Center">
+                                                                        <Button Style="{StaticResource UiSvcStartButton}"
+                                                                                Tag="{Binding Key}" Click="StartRow_Click"
+                                                                                ToolTip="启动服务"
+                                                                                Visibility="{Binding ShowStart, Converter={StaticResource BoolToVis}}">
+                                                                            <Path Width="10" Height="10" Stretch="Uniform"
+                                                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                                  Data="M2,1 L2,11 L11,6 Z" />
+                                                                        </Button>
+                                                                        <Button Style="{StaticResource UiSvcRestartButton}"
+                                                                                Tag="{Binding Key}" Click="RestartRow_Click"
+                                                                                ToolTip="重启服务"
+                                                                                Visibility="{Binding ShowRestart, Converter={StaticResource BoolToVis}}">
+                                                                            <Path Width="12" Height="12" Stretch="Uniform"
+                                                                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                                  StrokeThickness="1.4" Fill="Transparent"
+                                                                                  Data="M9.6,3.2 A4.2,4.2 0 1 0 10.2,7.2 M9.6,1.4 V3.6 H7.4" />
+                                                                        </Button>
+                                                                        <Button Style="{StaticResource UiSvcStopButton}"
+                                                                                Tag="{Binding Key}" Click="StopRow_Click"
+                                                                                ToolTip="停止服务"
+                                                                                Visibility="{Binding ShowStop, Converter={StaticResource BoolToVis}}">
+                                                                            <Path Width="8" Height="8" Stretch="Uniform"
+                                                                                  Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                                  Data="M1,1 H9 V9 H1 Z" />
+                                                                        </Button>
+                                                                        <Button Style="{StaticResource UiSvcIconButton}"
+                                                                                Tag="{Binding Key}" Click="OpenRow_Click"
+                                                                                ToolTip="在浏览器打开"
+                                                                                IsEnabled="{Binding CanOpen}">
+                                                                            <Path Width="11" Height="11" Stretch="Uniform"
+                                                                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                                                  StrokeThickness="1.4" Fill="Transparent"
+                                                                                  Data="M3,9 L9,3 M5,3 H9 V7" />
+                                                                        </Button>
+                                                                    </StackPanel>
+                                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                        <Grid Width="14" Height="14" Margin="0,0,8,0">
+                                                                            <Ellipse Width="14" Height="14" Fill="{Binding HaloBrush}"
+                                                                                     Visibility="{Binding ShowHalo, Converter={StaticResource BoolToVis}}" />
+                                                                            <Ellipse Width="8" Height="8" Fill="{Binding DotBrush}"
+                                                                                     HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                        </Grid>
+                                                                        <TextBlock Text="{Binding Name}" FontSize="13"
+                                                                                   FontWeight="{Binding NameWeight}"
+                                                                                   Foreground="{Binding NameBrush}"
+                                                                                   VerticalAlignment="Center"
+                                                                                   TextTrimming="CharacterEllipsis" />
+                                                                        <Border Margin="8,0,0,0" CornerRadius="6" Padding="7,1.5"
+                                                                                Background="{Binding PortBadgeBackground}"
+                                                                                Visibility="{Binding HasPort, Converter={StaticResource BoolToVis}}"
+                                                                                VerticalAlignment="Center">
+                                                                            <TextBlock Text="{Binding PortBadge}"
+                                                                                       FontFamily="{StaticResource MonoFont}"
+                                                                                       FontSize="11"
+                                                                                       Foreground="{Binding PortBadgeForeground}" />
+                                                                        </Border>
+                                                                    </StackPanel>
+                                                                </DockPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
                     </DockPanel>
                 </Grid>
 

@@ -46,6 +46,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public ObservableCollection<IssueCardVm> SelectedCards { get; } = new();
     public ObservableCollection<ServiceCardVm> Services { get; } = new();
     public ObservableCollection<ServiceCardVm> VisibleServices { get; } = new();
+    public ObservableCollection<ServiceGroupVm> ServiceGroups { get; } = new();
     public ObservableCollection<LogLineVm> LogLines { get; } = new();
 
     public string SpendText { get => _spendText; set => Set(ref _spendText, value); }
@@ -291,13 +292,34 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     public void ApplyServiceFilter()
     {
         VisibleServices.Clear();
+        ServiceGroups.Clear();
         foreach (var card in Services)
         {
             if (ServiceFilter == "all" || card.KindKey == ServiceFilter)
                 VisibleServices.Add(card);
         }
+        AddServiceGroup("running", "运行中", "操作");
+        AddServiceGroup("starting", "启动中", "操作");
+        AddServiceGroup("error", "异常", "操作");
+        AddServiceGroup("stopped", "已停止", "快速启动");
         Raise(nameof(ServiceListTitle));
         Raise(nameof(ServiceListSummary));
+    }
+
+    void AddServiceGroup(string kind, string label, string actionHeader)
+    {
+        var items = VisibleServices.Where(s => s.KindKey == kind).ToList();
+        if (items.Count == 0) return;
+        for (var i = 0; i < items.Count; i++)
+            items[i].ShowDivider = i < items.Count - 1;
+        var group = new ServiceGroupVm
+        {
+            Title = label + " · " + items.Count,
+            ActionHeader = actionHeader,
+            IsFirst = ServiceGroups.Count == 0,
+        };
+        foreach (var item in items) group.Items.Add(item);
+        ServiceGroups.Add(group);
     }
 
     public void RefreshTheme()
@@ -549,18 +571,30 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
     public string KindText { get; init; } = "";
     public Brush DotBrush => KindKey switch
     {
-        "running" => ThemeBrushes.DotRunning,
-        "starting" => ThemeBrushes.DotStarting,
-        "error" => ThemeBrushes.DotError,
-        _ => ThemeBrushes.DotStopped,
+        "running" => ThemeBrushes.SvcDotRunning,
+        "starting" => ThemeBrushes.SvcDotStarting,
+        "error" => ThemeBrushes.SvcDotError,
+        _ => ThemeBrushes.SvcDotStopped,
     };
+    public Brush HaloBrush => KindKey == "running" ? ThemeBrushes.SvcDotRunningHalo : Brushes.Transparent;
+    public bool ShowHalo => KindKey == "running";
+    public string PortBadge => Port > 0 ? Port.ToString() : "";
+    public bool HasPort => Port > 0;
+    public FontWeight NameWeight => KindKey == "stopped" ? FontWeights.Medium : FontWeights.SemiBold;
+    public Brush NameBrush => KindKey == "stopped" ? ThemeBrushes.TextMuted : ThemeBrushes.Text;
+    public Brush PortBadgeBackground => IsSelected ? ThemeBrushes.PortBadgeSelectedBg : ThemeBrushes.PortBadgeBg;
+    public Brush PortBadgeForeground => IsSelected ? ThemeBrushes.PortBadgeSelectedFg : ThemeBrushes.PortBadgeFg;
+    public Brush RowBackground => IsSelected ? ThemeBrushes.RowSelectedBg : Brushes.Transparent;
+    public bool ShowDivider { get; set; } = true;
+    public bool ShowStart => CanStart;
+    public bool ShowStop => CanStop;
     public Brush CardBackground => IsSelected
         ? ThemeBrushes.SelectedRow
         : KindKey == "running" ? ThemeBrushes.RunningCard : ThemeBrushes.Card;
     public bool HasFail => !string.IsNullOrWhiteSpace(FailReason);
     public bool IsRunning => KindKey == "running";
     public bool CanStart => KindKey is "stopped" or "error";
-    public bool ShowRestart => KindKey is "running" or "starting";
+    public bool ShowRestart => KindKey == "running";
     public bool CanRestart => KindKey == "running";
     public bool CanStop => KindKey is "running" or "starting";
     public bool CanOpen => Port > 0;
@@ -584,6 +618,9 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectBorder)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectAccent)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardBackground)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(RowBackground)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PortBadgeBackground)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PortBadgeForeground)));
         }
     }
     public Brush SelectBorder => IsSelected ? ThemeBrushes.SelectedRowStroke : ThemeBrushes.Hairline;
@@ -620,6 +657,14 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
             },
         };
     }
+}
+
+public sealed class ServiceGroupVm
+{
+    public string Title { get; init; } = "";
+    public string ActionHeader { get; init; } = "";
+    public bool IsFirst { get; init; }
+    public ObservableCollection<ServiceCardVm> Items { get; } = new();
 }
 
 public sealed class LogLineVm : INotifyPropertyChanged
