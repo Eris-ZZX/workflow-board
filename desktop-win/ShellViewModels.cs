@@ -582,10 +582,12 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
             _isSelected = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectBorder)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectAccent)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CardBackground)));
         }
     }
     public Brush SelectBorder => IsSelected ? ThemeBrushes.SelectedRowStroke : ThemeBrushes.Hairline;
+    public Brush SelectAccent => IsSelected ? ThemeBrushes.Accent : System.Windows.Media.Brushes.Transparent;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

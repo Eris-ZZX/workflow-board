@@ -51,7 +51,9 @@ public partial class MainWindow : Window
             await RefreshAsync(force: true);
         };
         Closing += OnClosing;
+        StateChanged += (_, _) => SyncCaptionState();
         SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        SyncCaptionState();
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
         SyncChrome();
@@ -65,6 +67,21 @@ public partial class MainWindow : Window
         SyncThemeIcon();
         ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
     }
+
+    void SyncCaptionState()
+    {
+        WindowChromeHelper.ApplyMaximizedPadding(ChromeRoot, WindowState);
+        var maximized = WindowState == WindowState.Maximized;
+        MaxIcon.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
+        RestoreIcon.Visibility = maximized ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    void Maximize_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    void CaptionClose_Click(object sender, RoutedEventArgs e) => Close();
 
     void SyncThemeIcon()
     {

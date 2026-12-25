@@ -17,7 +17,8 @@
                        Foreground="{Binding LabelBrush}"
                        IsHitTestVisible="False" />
         </Grid>
-        <TextBlock Text="{Binding Caption}" FontSize="7" Width="32"
+        <TextBlock Text="{Binding Caption}" FontSize="7" Width="28"
+                   Visibility="{Binding ShowCaption, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVis}}"
                    Margin="0,1,0,0" TextAlignment="Center"
                    TextTrimming="CharacterEllipsis"
                    Foreground="{DynamicResource UiTextFaint}" />
