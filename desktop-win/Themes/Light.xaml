@@ -93,4 +93,7 @@
     <SolidColorBrush x:Key="UiPageNavBg" Color="#F8FAFD" />
     <SolidColorBrush x:Key="UiPageUrlBg" Color="#FFFFFF" />
     <SolidColorBrush x:Key="UiPagePlaceholderBg" Color="#F8FAFD" />
+    <SolidColorBrush x:Key="UiMdCodeBg" Color="#F1F3F8" />
+    <SolidColorBrush x:Key="UiMdQuoteBg" Color="#EDF2FA" />
+    <SolidColorBrush x:Key="UiMdQuoteBar" Color="#0B57D0" />
 </ResourceDictionary>

@@ -7,6 +7,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Navigation;
 using System.Windows.Threading;
 using WorkflowBoard.Core.Secrets;
 using WorkflowBoard.Core.Services;
@@ -86,8 +87,18 @@ public partial class MainWindow : Window
         SyncThemeIcon();
         LogBox.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(LogBox_ScrollChanged));
         LogBox.PreviewMouseWheel += LogBox_PreviewMouseWheel;
+        IssueBodyBox.PreviewMouseWheel += IssueBodyBox_PreviewMouseWheel;
+        IssueBodyBox.AddHandler(Hyperlink.RequestNavigateEvent, new RequestNavigateEventHandler(IssueBody_RequestNavigate));
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ShellViewModel.SelectedIssue) or nameof(ShellViewModel.HasDetailBody))
+                RenderIssueBody();
+        };
         ClipRounded(ServiceListClip);
         ClipRounded(LogCardClip);
+        ClipRounded(IssueListClip);
+        ClipRounded(IssueDetailClip);
+        RenderIssueBody();
     }
 
     void RoundedClip_SizeChanged(object sender, SizeChangedEventArgs e) => ClipRounded(sender as FrameworkElement);
@@ -108,6 +119,7 @@ public partial class MainWindow : Window
     {
         _vm.RefreshTheme();
         RecolorLogDocument();
+        RenderIssueBody();
         SyncChrome();
         SyncThemeIcon();
         ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
@@ -229,6 +241,7 @@ public partial class MainWindow : Window
             _host.Board.Reload();
             var board = await _host.Board.GetBoardAsync(force, _cts.Token);
             _vm.ApplyBoard(board);
+            RenderIssueBody();
         }
         catch (Exception ex)
         {
@@ -621,10 +634,39 @@ public partial class MainWindow : Window
         return null;
     }
 
-    void IssueCard_Click(object sender, MouseButtonEventArgs e)
+    void IssueRow_Click(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string url })
-            OpenUrl(url);
+        if (e.OriginalSource is DependencyObject source && FindAncestor<Button>(source) != null)
+            return;
+        if (sender is FrameworkElement { Tag: string id })
+            _vm.SelectIssueById(id);
+    }
+
+    void IssueBody_RequestNavigate(object sender, RequestNavigateEventArgs e)
+    {
+        if (e.Uri != null)
+            OpenUrl(e.Uri.IsAbsoluteUri ? e.Uri.AbsoluteUri : e.Uri.ToString());
+        e.Handled = true;
+    }
+
+    void IssueBodyBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled) return;
+        var viewer = FindDescendant<ScrollViewer>(IssueBodyBox);
+        if (viewer is null || viewer.ScrollableHeight <= 0) return;
+        var lines = SystemParameters.WheelScrollLines;
+        var step = lines < 0 ? viewer.ViewportHeight : Math.Max(1, lines) * 16;
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset - Math.Sign(e.Delta) * step);
+        e.Handled = true;
+    }
+
+    void RenderIssueBody()
+    {
+        if (IssueBodyBox is null) return;
+        var body = _vm.SelectedIssue?.Body;
+        var blocks = IssueMarkdownParser.Parse(body);
+        IssueBodyBox.Document = IssueMarkdownRenderer.ToFlowDocument(blocks, OpenUrl);
+        IssueBodyBox.ScrollToHome();
     }
 
     void FollowLog_Click(object sender, RoutedEventArgs e)
