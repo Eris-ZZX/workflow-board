@@ -665,45 +665,47 @@
 
                 <GridSplitter Grid.Column="3" Style="{StaticResource UiGridSplitter}" />
 
-                <Border Grid.Column="4" Background="{DynamicResource UiTonal}" CornerRadius="14" Padding="6">
-                    <Border Background="{DynamicResource UiLogSurface}" CornerRadius="14"
-                            BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
-                        <DockPanel x:Name="LogCardClip" Tag="13" SizeChanged="RoundedClip_SizeChanged">
-                            <Border DockPanel.Dock="Top" Height="32" Padding="10,0"
-                                    BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="FollowLogButton" Content="跟随" Click="FollowLog_Click"
-                                                ToolTip="开启后新日志自动滚到底部；向上翻阅历史时自动暂停" />
-                                        <Button Content="清空" Style="{StaticResource UiLogAction}" Click="ClearLog_Click" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                 Fill="{Binding SelectedService.DotBrush, TargetNullValue={x:Static Brushes.Transparent}}" />
-                                        <TextBlock Text="日志输出" FontWeight="SemiBold" FontSize="12"
-                                                   Foreground="{DynamicResource UiText}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding SelectedService.Name}" Margin="8,0,0,0" FontSize="12"
-                                                   Foreground="{DynamicResource UiTextMuted}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding SelectedService.PortLabel}" Margin="4,0,0,0"
-                                                   FontFamily="{StaticResource UiMono}" FontSize="11"
-                                                   Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding LogLineCountText}" Margin="8,0,0,0" FontSize="11"
-                                                   Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <RichTextBox x:Name="LogBox" IsReadOnly="True" BorderThickness="0"
-                                         Background="Transparent" IsDocumentEnabled="False"
-                                         Padding="14,10" VerticalScrollBarVisibility="Auto"
-                                         HorizontalScrollBarVisibility="Disabled"
-                                         Focusable="True"
-                                         FontFamily="{StaticResource MonoFont}" FontSize="11.5">
-                                <FlowDocument PagePadding="0" Background="Transparent"
-                                              FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
-                            </RichTextBox>
-                        </DockPanel>
-                    </Border>
+                <Border Grid.Column="4" Background="{DynamicResource UiCard}" CornerRadius="16"
+                        BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.06"
+                                          Direction="270" Color="{DynamicResource UiShadowColor}" />
+                    </Border.Effect>
+                    <DockPanel x:Name="LogCardClip" Tag="15" SizeChanged="RoundedClip_SizeChanged">
+                        <Border DockPanel.Dock="Top" Height="32" Padding="10,0"
+                                BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="FollowLogButton" Content="跟随" Click="FollowLog_Click"
+                                            ToolTip="开启后新日志自动滚到底部；向上翻阅历史时自动暂停" />
+                                    <Button Content="清空" Style="{StaticResource UiLogAction}" Click="ClearLog_Click" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center"
+                                             Fill="{Binding SelectedService.DotBrush, TargetNullValue={x:Static Brushes.Transparent}}" />
+                                    <TextBlock Text="日志输出" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{DynamicResource UiText}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding SelectedService.Name}" Margin="8,0,0,0" FontSize="12"
+                                               Foreground="{DynamicResource UiTextMuted}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding SelectedService.PortLabel}" Margin="4,0,0,0"
+                                               FontFamily="{StaticResource UiMono}" FontSize="11"
+                                               Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding LogLineCountText}" Margin="8,0,0,0" FontSize="11"
+                                               Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <RichTextBox x:Name="LogBox" IsReadOnly="True" BorderThickness="0"
+                                     Background="Transparent" IsDocumentEnabled="False"
+                                     Padding="14,10" VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Disabled"
+                                     Focusable="True"
+                                     FontFamily="{StaticResource MonoFont}" FontSize="11.5">
+                            <FlowDocument PagePadding="0" Background="Transparent"
+                                          FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
+                        </RichTextBox>
+                    </DockPanel>
                 </Border>
                 </Grid>
             </Grid>
