@@ -373,6 +373,16 @@ public partial class MainWindow : Window
             _vm.SelectColumn(key);
     }
 
+    void TypeFilter_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string key })
+            _vm.SelectTypeFilter(key);
+    }
+
+    void TypeGroup_Click(object sender, RoutedEventArgs e) => _vm.ToggleGroupByType();
+
+    void ResetTypeFilter_Click(object sender, RoutedEventArgs e) => _vm.ResetTypeFilter();
+
     void OpenIssue_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string url })

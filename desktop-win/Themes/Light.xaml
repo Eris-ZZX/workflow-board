@@ -96,4 +96,10 @@
     <SolidColorBrush x:Key="UiMdCodeBg" Color="#F1F3F8" />
     <SolidColorBrush x:Key="UiMdQuoteBg" Color="#EDF2FA" />
     <SolidColorBrush x:Key="UiMdQuoteBar" Color="#0B57D0" />
+    <SolidColorBrush x:Key="UiTypeBugBg" Color="#F9DEDC" />
+    <SolidColorBrush x:Key="UiTypeBugFg" Color="#8C1D18" />
+    <SolidColorBrush x:Key="UiTypeFeatBg" Color="#D3E3FD" />
+    <SolidColorBrush x:Key="UiTypeFeatFg" Color="#0B57D0" />
+    <SolidColorBrush x:Key="UiTypeChoreBg" Color="#E8DEF8" />
+    <SolidColorBrush x:Key="UiTypeChoreFg" Color="#4F378B" />
 </ResourceDictionary>

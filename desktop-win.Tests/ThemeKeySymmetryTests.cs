@@ -20,6 +20,12 @@ public class ThemeKeySymmetryTests
         Assert.Contains("UiMdCodeBg", light);
         Assert.Contains("UiMdQuoteBg", light);
         Assert.Contains("UiMdQuoteBar", light);
+        Assert.Contains("UiTypeBugBg", light);
+        Assert.Contains("UiTypeBugFg", light);
+        Assert.Contains("UiTypeFeatBg", light);
+        Assert.Contains("UiTypeFeatFg", light);
+        Assert.Contains("UiTypeChoreBg", light);
+        Assert.Contains("UiTypeChoreFg", light);
         Assert.Equal(light.Count, light.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(dark.Count, dark.Distinct(StringComparer.Ordinal).Count());
     }
