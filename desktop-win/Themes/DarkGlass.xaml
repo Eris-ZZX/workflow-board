@@ -55,6 +55,7 @@
     <SolidColorBrush x:Key="UiInputBg" Color="#242934" />
     <SolidColorBrush x:Key="UiInputBorder" Color="#444A58" />
     <SolidColorBrush x:Key="UiScrollThumb" Color="#668E9099" />
+    <SolidColorBrush x:Key="UiScrollThumbHover" Color="#998E9099" />
     <SolidColorBrush x:Key="UiMenuBg" Color="#242934" />
     <SolidColorBrush x:Key="UiRunningCard" Color="#1A2E24" />
     <SolidColorBrush x:Key="UiFocus" Color="#A8C7FA" />
