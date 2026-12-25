@@ -60,6 +60,7 @@ public partial class ServiceWebViewHost : UserControl
     {
         _placeholder = PlaceholderKind.None;
         PlaceholderCard.Visibility = Visibility.Collapsed;
+        PlaceholderCard.IsHitTestVisible = false;
         WebViewHost.Visibility = Visibility.Visible;
         SyncChromeFromManager();
     }
@@ -71,6 +72,7 @@ public partial class ServiceWebViewHost : UserControl
         _port = port;
         WebViewHost.Visibility = Visibility.Collapsed;
         PlaceholderCard.Visibility = Visibility.Visible;
+        PlaceholderCard.IsHitTestVisible = true;
         PlaceholderTitle.Text = starting ? "服务正在启动" : "服务未运行";
         PlaceholderBody.Text = starting
             ? $"{name}{(port > 0 ? " · :" + port : "")} 正在启动。端口就绪后会自动打开初始页面。"
@@ -87,6 +89,7 @@ public partial class ServiceWebViewHost : UserControl
         _placeholder = PlaceholderKind.RuntimeMissing;
         WebViewHost.Visibility = Visibility.Collapsed;
         PlaceholderCard.Visibility = Visibility.Visible;
+        PlaceholderCard.IsHitTestVisible = true;
         PlaceholderTitle.Text = "无法在软件内打开页面";
         PlaceholderBody.Text = string.IsNullOrWhiteSpace(message)
             ? "本机 WebView2 不可用。可以用外部浏览器打开当前服务。"

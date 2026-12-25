@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -72,7 +74,9 @@ public sealed class ServiceWebViewManager : IDisposable
         if (_pages.TryGetValue(serviceId, out var existing))
         {
             existing.View.Visibility = Visibility.Visible;
+            ApplyCanvasBackground(existing.View);
             RaiseNavigation();
+            FocusActiveView();
             return existing;
         }
 
@@ -82,8 +86,10 @@ public sealed class ServiceWebViewManager : IDisposable
         var view = new WebView2
         {
             Visibility = Visibility.Visible,
-            DefaultBackgroundColor = System.Drawing.Color.Transparent,
+            Focusable = true,
+            DefaultBackgroundColor = CanvasColor(),
         };
+        KeyboardNavigation.SetIsTabStop(view, true);
         _host.Children.Add(view);
 
         try
@@ -104,7 +110,28 @@ public sealed class ServiceWebViewManager : IDisposable
         if (navigateIfNew)
             SafeNavigate(page, initialUrl);
         RaiseNavigation();
+        FocusActiveView();
         return page;
+    }
+
+    public void ApplyCanvasBackground()
+    {
+        foreach (var page in _pages.Values)
+            ApplyCanvasBackground(page.View);
+    }
+
+    public void FocusActiveView()
+    {
+        var view = ActivePage?.View;
+        if (view is null || view.Visibility != Visibility.Visible) return;
+        view.Dispatcher.BeginInvoke(() =>
+        {
+            if (view.Visibility != Visibility.Visible) return;
+            view.Focusable = true;
+            KeyboardNavigation.SetIsTabStop(view, true);
+            view.Focus();
+            Keyboard.Focus(view);
+        }, DispatcherPriority.Input);
     }
 
     public void HideAll()
@@ -193,12 +220,19 @@ public sealed class ServiceWebViewManager : IDisposable
         var core = page.View.CoreWebView2;
         if (core is null) return;
         core.Settings.AreDefaultContextMenusEnabled = true;
-        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreDevToolsEnabled = true;
+        core.Settings.AreDefaultScriptDialogsEnabled = true;
+        core.Settings.IsScriptEnabled = true;
+        core.Settings.IsWebMessageEnabled = true;
         core.Settings.IsStatusBarEnabled = false;
         core.NewWindowRequested += page.NewWindowHandler = (_, e) => OnNewWindowRequested(page, e);
         core.SourceChanged += page.SourceHandler = (_, _) => RaiseNavigation();
         core.HistoryChanged += page.HistoryHandler = (_, _) => RaiseNavigation();
-        core.NavigationCompleted += page.CompletedHandler = (_, _) => RaiseNavigation();
+        core.NavigationCompleted += page.CompletedHandler = (_, _) =>
+        {
+            RaiseNavigation();
+            FocusActiveView();
+        };
         page.View.NavigationStarting += page.StartingHandler = (_, _) => RaiseNavigation();
     }
 
@@ -247,6 +281,14 @@ public sealed class ServiceWebViewManager : IDisposable
     }
 
     void RaiseNavigation() => NavigationStateChanged?.Invoke(this, EventArgs.Empty);
+
+    static void ApplyCanvasBackground(WebView2 view) => view.DefaultBackgroundColor = CanvasColor();
+
+    static System.Drawing.Color CanvasColor()
+    {
+        var (a, r, g, b) = ServiceWebViewAppearance.CanvasArgb(ThemeManager.IsDark);
+        return System.Drawing.Color.FromArgb(a, r, g, b);
+    }
 
     static string FriendlyEnvironmentError(Exception ex)
     {
