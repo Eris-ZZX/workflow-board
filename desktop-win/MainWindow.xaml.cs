@@ -68,6 +68,22 @@ public partial class MainWindow : Window
         SyncThemeIcon();
         LogBox.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(LogBox_ScrollChanged));
         LogBox.PreviewMouseWheel += LogBox_PreviewMouseWheel;
+        ClipRounded(ServiceListClip);
+        ClipRounded(LogCardClip);
+    }
+
+    void RoundedClip_SizeChanged(object sender, SizeChangedEventArgs e) => ClipRounded(sender as FrameworkElement);
+
+    static void ClipRounded(FrameworkElement? element)
+    {
+        if (element is null || element.ActualWidth <= 0 || element.ActualHeight <= 0) return;
+        var radius = 15d;
+        if (element.Tag is string tag && double.TryParse(tag, out var parsed))
+            radius = parsed;
+        element.Clip = new RectangleGeometry(
+            new Rect(0, 0, element.ActualWidth, element.ActualHeight),
+            radius,
+            radius);
     }
 
     void OnThemeChanged()
