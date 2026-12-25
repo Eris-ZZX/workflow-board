@@ -39,7 +39,7 @@ public class ServicePageUrlsTests
     public void InitialUrl_and_reset_url_use_loopback_http()
     {
         var initial = ServicePageUrls.InitialUrl("pqe-platform", "pqe-platform", "apps", 3088);
-        Assert.Equal("http://127.0.0.1:3088", initial);
+        Assert.Equal("http://localhost:3088", initial);
         Assert.Equal(initial, ServicePageUrls.ResetUrl(initial));
         Assert.Null(ServicePageUrls.InitialUrl("pg17", "PostgreSQL 17", "infra", 5432));
         Assert.Null(ServicePageUrls.ResetUrl(" "));
@@ -73,5 +73,23 @@ public class ServicePageUrlsTests
     {
         Assert.Equal(expected, ServicePageUrls.ShouldNavigateInPlace(
             url, "http://127.0.0.1:3088/", "http://127.0.0.1:3088"));
+    }
+
+    [Fact]
+    public void BindService_refresh_keeps_navigated_url_for_the_same_service()
+    {
+        var kept = ServicePageUrls.CurrentUrlAfterBind(
+            "pqe-platform",
+            "http://localhost:3088/problems",
+            "pqe-platform",
+            "http://localhost:3088");
+        Assert.Equal("http://localhost:3088/problems", kept);
+
+        var switched = ServicePageUrls.CurrentUrlAfterBind(
+            "pqe-platform",
+            "http://localhost:3088/problems",
+            "other-web",
+            "http://localhost:5173");
+        Assert.Equal("http://localhost:5173", switched);
     }
 }

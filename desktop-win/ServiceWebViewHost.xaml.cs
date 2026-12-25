@@ -48,11 +48,12 @@ public partial class ServiceWebViewHost : UserControl
 
     public void BindService(string serviceId, string name, int port, string initialUrl)
     {
+        var nextCurrent = ServicePageUrls.CurrentUrlAfterBind(_serviceId, _currentUrl, serviceId, initialUrl);
         _serviceId = serviceId;
         _serviceName = name;
         _port = port;
         _initialUrl = initialUrl;
-        _currentUrl = initialUrl;
+        _currentUrl = nextCurrent;
         RaiseChromeChanged();
     }
 
