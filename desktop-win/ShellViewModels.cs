@@ -24,6 +24,7 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     string _selectedColumnKey = "reviewed";
     string _serviceFilter = "all";
     bool _showBoard = true;
+    bool _showServicePage;
     bool _followLog = true;
     bool _columnPicked;
     string _logLineCountText = "0 行";
@@ -103,6 +104,16 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         }
     }
     public bool ShowServices => !_showBoard;
+    public bool ShowServicePage
+    {
+        get => _showServicePage;
+        set
+        {
+            if (!Set(ref _showServicePage, value)) return;
+            Raise(nameof(ShowServiceList));
+        }
+    }
+    public bool ShowServiceList => !_showServicePage;
     public SpendRingVm CursorRing { get => _cursorRing; set => Set(ref _cursorRing, value); }
 
     public string ServiceFilter
@@ -597,7 +608,8 @@ public sealed class ServiceCardVm : INotifyPropertyChanged
     public bool ShowRestart => KindKey == "running";
     public bool CanRestart => KindKey == "running";
     public bool CanStop => KindKey is "running" or "starting";
-    public bool CanOpen => Port > 0;
+    public bool CanOpen => ServicePageUrls.HasBrowsablePage(Key, Name, Group, Port);
+    public string? PageUrl => ServicePageUrls.InitialUrl(Key, Name, Group, Port);
     public string StatusHint
     {
         get

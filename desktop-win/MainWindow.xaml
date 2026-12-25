@@ -255,6 +255,7 @@
             </Grid>
 
             <Grid Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}">
+                <Grid Visibility="{Binding ShowServiceList, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="126" />
                     <ColumnDefinition Width="8" />
@@ -408,7 +409,7 @@
                                                                         </Button>
                                                                         <Button Style="{StaticResource UiSvcIconButton}"
                                                                                 Tag="{Binding Key}" Click="OpenRow_Click"
-                                                                                ToolTip="在浏览器打开"
+                                                                                ToolTip="在软件内打开"
                                                                                 IsEnabled="{Binding CanOpen}">
                                                                             <Path Width="11" Height="11" Stretch="Uniform"
                                                                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -495,6 +496,9 @@
                         </DockPanel>
                     </Border>
                 </Border>
+                </Grid>
+                <local:ServiceWebViewHost x:Name="ServicePageHost"
+                                          Visibility="{Binding ShowServicePage, Converter={StaticResource BoolToVis}}" />
             </Grid>
         </Grid>
     </DockPanel>
