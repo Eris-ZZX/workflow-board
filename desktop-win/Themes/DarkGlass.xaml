@@ -61,4 +61,8 @@
     <SolidColorBrush x:Key="UiRailSelectedStroke" Color="#004A77" />
     <SolidColorBrush x:Key="UiTabTrack" Color="#1C2029" />
     <SolidColorBrush x:Key="UiTabSelected" Color="#004A77" />
+    <SolidColorBrush x:Key="UiCardHover" Color="#2B313E" />
+    <SolidColorBrush x:Key="UiCloseHover" Color="#C42B1C" />
+    <SolidColorBrush x:Key="UiOnClose" Color="#FFFFFF" />
+    <Color x:Key="UiShadowColor">#000000</Color>
 </ResourceDictionary>

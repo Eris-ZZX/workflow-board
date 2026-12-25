@@ -10,9 +10,6 @@ internal static class NativeMethods
 
     internal const uint MONITOR_DEFAULTTONEAREST = 2;
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
-
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
@@ -30,17 +27,7 @@ internal static class NativeMethods
     /// </summary>
     internal static void ApplyLightChrome(IntPtr hwnd) => ApplyChrome(hwnd, dark: false);
 
-    internal static void ApplyChrome(IntPtr hwnd, bool dark)
-    {
-        if (hwnd == IntPtr.Zero) return;
-        try
-        {
-            var on = dark ? 1 : 0;
-            DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref on, sizeof(int));
-        }
-        catch (DllNotFoundException) { }
-        catch (EntryPointNotFoundException) { }
-    }
+    internal static void ApplyChrome(IntPtr hwnd, bool dark) => WindowChromeHelper.Apply(hwnd, dark);
 }
 
 /// <summary>物理像素矩形（Win32 口径，非 DIP）；字段由 P/Invoke 填充。</summary>
