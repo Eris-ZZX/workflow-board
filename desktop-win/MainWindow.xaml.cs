@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     string _lastLogKey = "";
     long _lastLogLength = -1;
     readonly List<string> _renderedLog = new();
+    bool _programmaticLogScroll;
     static readonly Regex LogTimestamp = new(
         @"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -65,6 +66,8 @@ public partial class MainWindow : Window
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
         SyncChrome();
         SyncThemeIcon();
+        LogBox.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(LogBox_ScrollChanged));
+        LogBox.PreviewMouseWheel += LogBox_PreviewMouseWheel;
     }
 
     void OnThemeChanged()
@@ -252,8 +255,10 @@ public partial class MainWindow : Window
             var next = new LogLineVm[take.Length];
             for (var i = 0; i < take.Length; i++)
                 next[i] = new LogLineVm { Text = take[i], IsError = IsErrorLine(take[i]) };
+            _programmaticLogScroll = true;
             SyncLogDocument(next);
             if (_vm.FollowLog) LogBox.ScrollToEnd();
+            Dispatcher.BeginInvoke(() => _programmaticLogScroll = false, DispatcherPriority.Background);
         }
         catch (Exception ex)
         {
@@ -423,13 +428,62 @@ public partial class MainWindow : Window
     {
         _vm.FollowLog = !_vm.FollowLog;
         SyncChrome();
-        if (_vm.FollowLog) LogBox.ScrollToEnd();
+        if (_vm.FollowLog) ScrollLogToEnd();
+    }
+
+    void ScrollLogToEnd()
+    {
+        _programmaticLogScroll = true;
+        LogBox.ScrollToEnd();
+        Dispatcher.BeginInvoke(() => _programmaticLogScroll = false, DispatcherPriority.Background);
+    }
+
+    void LogBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Handled) return;
+        var viewer = FindDescendant<ScrollViewer>(LogBox);
+        if (viewer is null || viewer.ScrollableHeight <= 0) return;
+        var lines = SystemParameters.WheelScrollLines;
+        var step = lines < 0 ? viewer.ViewportHeight : Math.Max(1, lines) * 16;
+        viewer.ScrollToVerticalOffset(viewer.VerticalOffset - Math.Sign(e.Delta) * step);
+        e.Handled = true;
+    }
+
+    void LogBox_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (_programmaticLogScroll || e.VerticalChange == 0) return;
+        var atBottom = e.VerticalOffset + e.ViewportHeight >= e.ExtentHeight - 8;
+        var leftBottom = e.VerticalOffset + e.ViewportHeight < e.ExtentHeight - 16;
+        if (leftBottom && _vm.FollowLog)
+        {
+            _vm.FollowLog = false;
+            SyncChrome();
+        }
+        else if (atBottom && !_vm.FollowLog)
+        {
+            _vm.FollowLog = true;
+            SyncChrome();
+        }
+    }
+
+    static T? FindDescendant<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) return match;
+            var nested = FindDescendant<T>(child);
+            if (nested != null) return nested;
+        }
+        return null;
     }
 
     void ClearLog_Click(object sender, RoutedEventArgs e) => ReplaceLog(Array.Empty<LogLineVm>());
 
     void ReplaceLog(IReadOnlyList<LogLineVm> lines)
     {
+        _programmaticLogScroll = true;
         _vm.LogLines.Clear();
         foreach (var line in lines) _vm.LogLines.Add(line);
         _vm.NotifyLogChanged();
@@ -440,6 +494,7 @@ public partial class MainWindow : Window
             _renderedLog.Add(line.Text);
             LogBox.Document.Blocks.Add(MakeLogParagraph(line));
         }
+        Dispatcher.BeginInvoke(() => _programmaticLogScroll = false, DispatcherPriority.Background);
     }
 
     void SyncLogDocument(IReadOnlyList<LogLineVm> next)
