@@ -1,0 +1,280 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace WorkflowBoard;
+
+/// <summary>
+/// Caches one WebView2 per service id, sharing a single CoreWebView2Environment
+/// whose user-data folder lives under LocalAppData.
+/// </summary>
+public sealed class ServiceWebViewManager : IDisposable
+{
+    readonly Panel _host;
+    readonly Dictionary<string, CachedPage> _pages = new(StringComparer.OrdinalIgnoreCase);
+    readonly SemaphoreSlim _envGate = new(1, 1);
+    CoreWebView2Environment? _environment;
+    string? _environmentError;
+    bool _disposed;
+
+    public ServiceWebViewManager(Panel host)
+    {
+        _host = host;
+    }
+
+    public string UserDataFolder { get; } = ServiceWebViewPaths.UserDataFolder();
+    public string? EnvironmentError => _environmentError;
+    public bool EnvironmentFailed => !string.IsNullOrEmpty(_environmentError);
+    public string? ActiveServiceId { get; private set; }
+
+    public event EventHandler? NavigationStateChanged;
+    public event EventHandler<string>? OpenExternalRequested;
+
+    public CachedPage? ActivePage =>
+        ActiveServiceId != null && _pages.TryGetValue(ActiveServiceId, out var page) ? page : null;
+
+    public async Task<bool> EnsureEnvironmentAsync()
+    {
+        if (_disposed) return false;
+        if (_environment != null) return true;
+
+        await _envGate.WaitAsync().ConfigureAwait(true);
+        try
+        {
+            if (_environment != null) return true;
+            Directory.CreateDirectory(UserDataFolder);
+            _environment = await CoreWebView2Environment.CreateAsync(userDataFolder: UserDataFolder)
+                .ConfigureAwait(true);
+            _environmentError = null;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _environmentError = FriendlyEnvironmentError(ex);
+            return false;
+        }
+        finally
+        {
+            _envGate.Release();
+        }
+    }
+
+    public async Task<CachedPage?> ShowAsync(string serviceId, string initialUrl, bool navigateIfNew)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(serviceId) || string.IsNullOrWhiteSpace(initialUrl))
+            return null;
+
+        HideAll();
+        ActiveServiceId = serviceId;
+
+        if (_pages.TryGetValue(serviceId, out var existing))
+        {
+            existing.View.Visibility = Visibility.Visible;
+            RaiseNavigation();
+            return existing;
+        }
+
+        if (!await EnsureEnvironmentAsync().ConfigureAwait(true))
+            return null;
+
+        var view = new WebView2
+        {
+            Visibility = Visibility.Visible,
+            DefaultBackgroundColor = System.Drawing.Color.Transparent,
+        };
+        _host.Children.Add(view);
+
+        try
+        {
+            await view.EnsureCoreWebView2Async(_environment).ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _host.Children.Remove(view);
+            view.Dispose();
+            _environmentError = FriendlyEnvironmentError(ex);
+            return null;
+        }
+
+        var page = new CachedPage(serviceId, initialUrl, view);
+        Wire(page);
+        _pages[serviceId] = page;
+        if (navigateIfNew)
+            SafeNavigate(page, initialUrl);
+        RaiseNavigation();
+        return page;
+    }
+
+    public void HideAll()
+    {
+        foreach (var page in _pages.Values)
+            page.View.Visibility = Visibility.Collapsed;
+        ActiveServiceId = null;
+    }
+
+    public void HideActiveKeepAlive()
+    {
+        if (ActivePage is { } page)
+            page.View.Visibility = Visibility.Collapsed;
+        ActiveServiceId = null;
+    }
+
+    public void DisposeService(string serviceId)
+    {
+        if (!_pages.Remove(serviceId, out var page)) return;
+        if (string.Equals(ActiveServiceId, serviceId, StringComparison.OrdinalIgnoreCase))
+            ActiveServiceId = null;
+        Unwire(page);
+        _host.Children.Remove(page.View);
+        try { page.View.Dispose(); } catch { /* already torn down */ }
+        RaiseNavigation();
+    }
+
+    public void DisposeAll()
+    {
+        foreach (var id in _pages.Keys.ToList())
+            DisposeService(id);
+        ActiveServiceId = null;
+    }
+
+    public bool CanGoBack => ActivePage?.View.CoreWebView2?.CanGoBack == true;
+    public bool CanGoForward => ActivePage?.View.CoreWebView2?.CanGoForward == true;
+    public string CurrentUrl =>
+        ActivePage?.View.CoreWebView2?.Source
+        ?? ActivePage?.View.Source?.ToString()
+        ?? ActivePage?.InitialUrl
+        ?? "";
+
+    public void GoBack()
+    {
+        var core = ActivePage?.View.CoreWebView2;
+        if (core?.CanGoBack == true) core.GoBack();
+    }
+
+    public void GoForward()
+    {
+        var core = ActivePage?.View.CoreWebView2;
+        if (core?.CanGoForward == true) core.GoForward();
+    }
+
+    public void Reload()
+    {
+        try { ActivePage?.View.CoreWebView2?.Reload(); }
+        catch { /* navigation can race with dispose */ }
+    }
+
+    public void ResetToInitial()
+    {
+        var page = ActivePage;
+        if (page is null) return;
+        var reset = ServicePageUrls.ResetUrl(page.InitialUrl);
+        if (reset is null) return;
+        SafeNavigate(page, reset);
+    }
+
+    public void NavigateActive(string url)
+    {
+        if (ActivePage is { } page)
+            SafeNavigate(page, url);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        DisposeAll();
+        _envGate.Dispose();
+    }
+
+    void Wire(CachedPage page)
+    {
+        var core = page.View.CoreWebView2;
+        if (core is null) return;
+        core.Settings.AreDefaultContextMenusEnabled = true;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.NewWindowRequested += page.NewWindowHandler = (_, e) => OnNewWindowRequested(page, e);
+        core.SourceChanged += page.SourceHandler = (_, _) => RaiseNavigation();
+        core.HistoryChanged += page.HistoryHandler = (_, _) => RaiseNavigation();
+        core.NavigationCompleted += page.CompletedHandler = (_, _) => RaiseNavigation();
+        page.View.NavigationStarting += page.StartingHandler = (_, _) => RaiseNavigation();
+    }
+
+    void Unwire(CachedPage page)
+    {
+        var core = page.View.CoreWebView2;
+        if (core != null)
+        {
+            if (page.NewWindowHandler != null) core.NewWindowRequested -= page.NewWindowHandler;
+            if (page.SourceHandler != null) core.SourceChanged -= page.SourceHandler;
+            if (page.HistoryHandler != null) core.HistoryChanged -= page.HistoryHandler;
+            if (page.CompletedHandler != null) core.NavigationCompleted -= page.CompletedHandler;
+        }
+        if (page.StartingHandler != null)
+            page.View.NavigationStarting -= page.StartingHandler;
+    }
+
+    void OnNewWindowRequested(CachedPage page, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        e.Handled = true;
+        var target = e.Uri ?? "";
+        var current = page.View.CoreWebView2?.Source ?? page.InitialUrl;
+        if (ServicePageUrls.ShouldNavigateInPlace(target, current, page.InitialUrl))
+        {
+            SafeNavigate(page, target);
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(target))
+            OpenExternalRequested?.Invoke(this, target);
+    }
+
+    static void SafeNavigate(CachedPage page, string url)
+    {
+        try
+        {
+            if (page.View.CoreWebView2 != null)
+                page.View.CoreWebView2.Navigate(url);
+            else
+                page.View.Source = new Uri(url);
+        }
+        catch
+        {
+            // Bad URLs stay on the current document; the chrome still shows the last good address.
+        }
+    }
+
+    void RaiseNavigation() => NavigationStateChanged?.Invoke(this, EventArgs.Empty);
+
+    static string FriendlyEnvironmentError(Exception ex)
+    {
+        if (ex is WebView2RuntimeNotFoundException)
+            return "本机未安装 Microsoft Edge WebView2 Runtime，无法在软件内打开页面。";
+        var message = (ex.Message ?? "").Replace('\n', ' ').Replace('\r', ' ');
+        if (message.Contains("WebView2", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("Couldn't find", StringComparison.OrdinalIgnoreCase))
+            return "无法初始化 WebView2：" + message;
+        return "WebView2 初始化失败：" + message;
+    }
+
+    public sealed class CachedPage
+    {
+        public CachedPage(string serviceId, string initialUrl, WebView2 view)
+        {
+            ServiceId = serviceId;
+            InitialUrl = initialUrl;
+            View = view;
+        }
+
+        public string ServiceId { get; }
+        public string InitialUrl { get; }
+        public WebView2 View { get; }
+        internal EventHandler<CoreWebView2NewWindowRequestedEventArgs>? NewWindowHandler;
+        internal EventHandler<CoreWebView2SourceChangedEventArgs>? SourceHandler;
+        internal EventHandler<object>? HistoryHandler;
+        internal EventHandler<CoreWebView2NavigationCompletedEventArgs>? CompletedHandler;
+        internal EventHandler<CoreWebView2NavigationStartingEventArgs>? StartingHandler;
+    }
+}

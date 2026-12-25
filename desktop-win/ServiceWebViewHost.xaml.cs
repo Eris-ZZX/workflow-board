@@ -1,0 +1,155 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace WorkflowBoard;
+
+public partial class ServiceWebViewHost : UserControl
+{
+    ServiceWebViewManager? _manager;
+    string _serviceId = "";
+    string _serviceName = "";
+    int _port;
+    string _initialUrl = "";
+    string _currentUrl = "";
+    PlaceholderKind _placeholder = PlaceholderKind.None;
+
+    public ServiceWebViewHost()
+    {
+        InitializeComponent();
+    }
+
+    public event EventHandler? BackToListRequested;
+    public event EventHandler? ClosePageRequested;
+    public event EventHandler<string>? OpenExternalRequested;
+    public event EventHandler? StartAndOpenRequested;
+    public event EventHandler? ChromeChanged;
+
+    public string ServiceId => _serviceId;
+    public string ServiceName => _serviceName;
+    public int Port => _port;
+    public string InitialUrl => _initialUrl;
+    public string CurrentUrl => string.IsNullOrWhiteSpace(_currentUrl) ? _initialUrl : _currentUrl;
+    public Panel WebViewPanel => WebViewHost;
+    public bool NavReady => _placeholder == PlaceholderKind.None && _manager?.ActivePage != null;
+    public bool CanGoBack => NavReady && _manager!.CanGoBack;
+    public bool CanGoForward => NavReady && _manager!.CanGoForward;
+
+    public void Attach(ServiceWebViewManager manager)
+    {
+        if (_manager != null)
+        {
+            _manager.NavigationStateChanged -= OnNavigationStateChanged;
+            _manager.OpenExternalRequested -= OnManagerOpenExternal;
+        }
+        _manager = manager;
+        _manager.NavigationStateChanged += OnNavigationStateChanged;
+        _manager.OpenExternalRequested += OnManagerOpenExternal;
+    }
+
+    public void BindService(string serviceId, string name, int port, string initialUrl)
+    {
+        _serviceId = serviceId;
+        _serviceName = name;
+        _port = port;
+        _initialUrl = initialUrl;
+        _currentUrl = initialUrl;
+        RaiseChromeChanged();
+    }
+
+    public void ShowBrowser()
+    {
+        _placeholder = PlaceholderKind.None;
+        PlaceholderCard.Visibility = Visibility.Collapsed;
+        WebViewHost.Visibility = Visibility.Visible;
+        SyncChromeFromManager();
+    }
+
+    public void ShowNotRunning(string name, int port, bool starting)
+    {
+        _placeholder = starting ? PlaceholderKind.Starting : PlaceholderKind.NotRunning;
+        _serviceName = name;
+        _port = port;
+        WebViewHost.Visibility = Visibility.Collapsed;
+        PlaceholderCard.Visibility = Visibility.Visible;
+        PlaceholderTitle.Text = starting ? "服务正在启动" : "服务未运行";
+        PlaceholderBody.Text = starting
+            ? $"{name}{(port > 0 ? " · :" + port : "")} 正在启动。端口就绪后会自动打开初始页面。"
+            : $"{name}{(port > 0 ? " · :" + port : "")} 当前未运行。启动后即可在软件内打开页面。";
+        PlaceholderPrimaryButton.Content = starting ? "正在启动…" : "启动并打开";
+        PlaceholderPrimaryButton.IsEnabled = !starting;
+        PlaceholderPrimaryButton.Visibility = Visibility.Visible;
+        _currentUrl = _initialUrl;
+        RaiseChromeChanged();
+    }
+
+    public void ShowRuntimeMissing(string message)
+    {
+        _placeholder = PlaceholderKind.RuntimeMissing;
+        WebViewHost.Visibility = Visibility.Collapsed;
+        PlaceholderCard.Visibility = Visibility.Visible;
+        PlaceholderTitle.Text = "无法在软件内打开页面";
+        PlaceholderBody.Text = string.IsNullOrWhiteSpace(message)
+            ? "本机 WebView2 不可用。可以用外部浏览器打开当前服务。"
+            : message;
+        PlaceholderPrimaryButton.Content = "用外部浏览器打开";
+        PlaceholderPrimaryButton.IsEnabled = true;
+        PlaceholderPrimaryButton.Visibility = Visibility.Visible;
+        RaiseChromeChanged();
+    }
+
+    public void HideBrowserSurface()
+    {
+        WebViewHost.Visibility = Visibility.Collapsed;
+        _manager?.HideAll();
+        RaiseChromeChanged();
+    }
+
+    public void SyncChromeFromManager()
+    {
+        if (_manager is null) return;
+        var url = _manager.CurrentUrl;
+        if (!string.IsNullOrWhiteSpace(url))
+            _currentUrl = url;
+        RaiseChromeChanged();
+    }
+
+    public void GoBack() => _manager?.GoBack();
+    public void GoForward() => _manager?.GoForward();
+    public void Reload() => _manager?.Reload();
+    public void ResetToInitial() => _manager?.ResetToInitial();
+
+    public void RequestClosePage() => ClosePageRequested?.Invoke(this, EventArgs.Empty);
+
+    public void RequestOpenExternal()
+    {
+        var url = CurrentUrl;
+        if (!string.IsNullOrWhiteSpace(url))
+            OpenExternalRequested?.Invoke(this, url);
+    }
+
+    void OnNavigationStateChanged(object? sender, EventArgs e) => SyncChromeFromManager();
+
+    void OnManagerOpenExternal(object? sender, string url) => OpenExternalRequested?.Invoke(this, url);
+
+    void BackToList_Click(object sender, RoutedEventArgs e) => BackToListRequested?.Invoke(this, EventArgs.Empty);
+
+    void PlaceholderPrimary_Click(object sender, RoutedEventArgs e)
+    {
+        if (_placeholder == PlaceholderKind.RuntimeMissing)
+        {
+            RequestOpenExternal();
+            return;
+        }
+        StartAndOpenRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    void RaiseChromeChanged() => ChromeChanged?.Invoke(this, EventArgs.Empty);
+
+    enum PlaceholderKind
+    {
+        None,
+        NotRunning,
+        Starting,
+        RuntimeMissing,
+    }
+}

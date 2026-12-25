@@ -24,8 +24,11 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _serviceTimer;
     readonly DispatcherTimer _logTimer;
     readonly CancellationTokenSource _cts = new();
+    readonly ServiceWebViewManager _webViews;
 
     bool _allowClose;
+    bool _waitingToOpenPage;
+    int _pageOpenGate;
     int _serviceGate;
     int _logGate;
     string _lastLogKey = "";
@@ -46,6 +49,13 @@ public partial class MainWindow : Window
         _refreshAll = refreshAll;
         DataContext = _vm;
         _vm.ServicesHint = _host.ServicesHint;
+        _webViews = new ServiceWebViewManager(ServicePageHost.WebViewPanel);
+        ServicePageHost.Attach(_webViews);
+        ServicePageHost.BackToListRequested += (_, _) => ReturnToServiceList(keepAlive: true);
+        ServicePageHost.ClosePageRequested += (_, _) => ReturnToServiceList(keepAlive: false);
+        ServicePageHost.OpenExternalRequested += (_, url) => OpenUrl(url);
+        ServicePageHost.StartAndOpenRequested += (_, _) => StartAndOpenCurrentPage();
+        ServicePageHost.ChromeChanged += (_, _) => SyncPageChrome();
 
         _serviceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _serviceTimer.Tick += (_, _) => RefreshServices();
@@ -59,8 +69,16 @@ public partial class MainWindow : Window
             await RefreshAsync(force: true);
         };
         Closing += OnClosing;
+        Closed += (_, _) => DisposeWebViews();
+        IsVisibleChanged += (_, _) => SyncWebViewSurface();
         StateChanged += (_, _) => SyncCaptionState();
-        SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) =>
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            ThemeManager.ApplyChrome(hwnd);
+            WindowChromeHelper.AttachWorkAreaMaximize(this);
+        };
+        AppIcon.Apply(this);
         SyncCaptionState();
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
@@ -124,6 +142,7 @@ public partial class MainWindow : Window
     {
         _vm.ShowBoard = true;
         SyncChrome();
+        SyncWebViewSurface();
     }
 
     internal void ShowBoardColumn(string columnKey)
@@ -137,6 +156,9 @@ public partial class MainWindow : Window
         _vm.ShowBoard = false;
         SyncChrome();
         RefreshServices();
+        SyncWebViewSurface();
+        if (_vm.ShowServicePage)
+            _ = ResumeServicePageAsync();
     }
 
     void SyncChrome()
@@ -149,24 +171,55 @@ public partial class MainWindow : Window
         FilterStoppedButton.Style = (Style)FindResource(_vm.FilterStopped ? "UiSideFilterSelected" : "UiSideFilter");
         FilterErrorButton.Style = (Style)FindResource(_vm.FilterError ? "UiSideFilterSelected" : "UiSideFilter");
         FollowLogButton.Style = (Style)FindResource(_vm.FollowLog ? "UiLogActionOn" : "UiLogAction");
+        SyncPageChrome();
     }
+
+    void SyncPageChrome()
+    {
+        if (!_vm.ShowPageChrome) return;
+        PageServiceNameText.Text = ServicePageHost.ServiceName;
+        PagePortBadgeText.Text = ServicePageHost.Port > 0 ? ":" + ServicePageHost.Port : "";
+        PagePortBadge.Visibility = ServicePageHost.Port > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var url = ServicePageHost.CurrentUrl;
+        PageUrlText.Text = url;
+        PageUrlText.ToolTip = url;
+        PageUrlChip.ToolTip = url;
+        PageBackButton.IsEnabled = ServicePageHost.CanGoBack;
+        PageForwardButton.IsEnabled = ServicePageHost.CanGoForward;
+        PageReloadButton.IsEnabled = ServicePageHost.NavReady;
+        PageResetButton.IsEnabled = ServicePageHost.NavReady;
+    }
+
+    void PageBackToList_Click(object sender, RoutedEventArgs e) => ReturnToServiceList(keepAlive: true);
+    void PageClose_Click(object sender, RoutedEventArgs e) => ServicePageHost.RequestClosePage();
+    void PageOpenExternal_Click(object sender, RoutedEventArgs e) => ServicePageHost.RequestOpenExternal();
+    void PageGoBack_Click(object sender, RoutedEventArgs e) => ServicePageHost.GoBack();
+    void PageGoForward_Click(object sender, RoutedEventArgs e) => ServicePageHost.GoForward();
+    void PageReload_Click(object sender, RoutedEventArgs e) => ServicePageHost.Reload();
+    void PageReset_Click(object sender, RoutedEventArgs e) => ServicePageHost.ResetToInitial();
 
     internal void OpenRepoPicker()
     {
-        var win = new RepoPickerWindow(_host.Board, async () => await RefreshAsync(true)) { Owner = this };
-        win.ShowDialog();
+        WithWebViewHidden(() =>
+        {
+            var win = new RepoPickerWindow(_host.Board, async () => await RefreshAsync(true)) { Owner = this };
+            win.ShowDialog();
+        });
     }
 
     internal void OpenSecrets()
     {
-        var win = new SecretsWindow(_host.Secrets, () =>
+        WithWebViewHidden(() =>
         {
-            _host.Secrets.ClearCache();
-            _host.Spend.ClearCache();
-            _host.Gateway.ClearCache();
-        }) { Owner = this };
-        win.ShowDialog();
-        _ = RefreshAsync(true);
+            var win = new SecretsWindow(_host.Secrets, () =>
+            {
+                _host.Secrets.ClearCache();
+                _host.Spend.ClearCache();
+                _host.Gateway.ClearCache();
+            }) { Owner = this };
+            win.ShowDialog();
+            _ = RefreshAsync(true);
+        });
     }
 
     internal async Task RefreshAsync(bool force)
@@ -217,6 +270,7 @@ public partial class MainWindow : Window
             var defs = _host.Services.Load();
             var infos = _host.Services.Snapshot();
             _vm.ApplyServices(defs, infos, hint);
+            SyncOpenServicePage();
         }
         catch (Exception ex)
         {
@@ -322,8 +376,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "无法打开浏览器：" + SafeMessage(ex), "Workflow Board",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            WithWebViewHidden(() =>
+                MessageBox.Show(this, "无法打开浏览器：" + SafeMessage(ex), "Workflow Board",
+                    MessageBoxButton.OK, MessageBoxImage.Warning));
         }
     }
 
@@ -353,10 +408,13 @@ public partial class MainWindow : Window
 
     void Maintain_Click(object sender, RoutedEventArgs e)
     {
-        var win = new ServiceEditorWindow(_host) { Owner = this };
-        win.ShowDialog();
-        _host.ReloadServicesLocation();
-        RefreshServices();
+        WithWebViewHidden(() =>
+        {
+            var win = new ServiceEditorWindow(_host) { Owner = this };
+            win.ShowDialog();
+            _host.ReloadServicesLocation();
+            RefreshServices();
+        });
     }
 
     void StartRow_Click(object sender, RoutedEventArgs e)
@@ -387,17 +445,146 @@ public partial class MainWindow : Window
     {
         if (!TrySelectRow(sender, out var key)) return;
         var card = _vm.Services.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
-        if (card is null || card.Port <= 0) return;
+        if (card is null || !card.CanOpen || string.IsNullOrWhiteSpace(card.PageUrl)) return;
+        _ = OpenServicePageAsync(card);
+        e.Handled = true;
+    }
+
+    async Task OpenServicePageAsync(ServiceCardVm card)
+    {
+        if (Interlocked.CompareExchange(ref _pageOpenGate, 1, 0) != 0) return;
         try
         {
-            Process.Start(new ProcessStartInfo("http://127.0.0.1:" + card.Port) { UseShellExecute = true });
+            var initial = card.PageUrl;
+            if (string.IsNullOrWhiteSpace(initial)) return;
+            _vm.ShowBoard = false;
+            _vm.ShowServicePage = true;
+            ServicePageHost.BindService(card.Key, card.Name, card.Port, initial);
+            SyncChrome();
+            await PresentServicePageAsync(card, initial).ConfigureAwait(true);
         }
-        catch (Exception ex)
+        finally
         {
-            MessageBox.Show(this, "无法打开浏览器：" + SafeMessage(ex), "Workflow Board",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            Interlocked.Exchange(ref _pageOpenGate, 0);
         }
-        e.Handled = true;
+    }
+
+    async Task ResumeServicePageAsync()
+    {
+        var card = CurrentPageCard();
+        if (card is null || string.IsNullOrWhiteSpace(card.PageUrl)) return;
+        ServicePageHost.BindService(card.Key, card.Name, card.Port, card.PageUrl);
+        await PresentServicePageAsync(card, card.PageUrl).ConfigureAwait(true);
+    }
+
+    async Task PresentServicePageAsync(ServiceCardVm card, string initial)
+    {
+        if (!_vm.ShowServices || !_vm.ShowServicePage || !IsVisible)
+        {
+            ServicePageHost.HideBrowserSurface();
+            return;
+        }
+
+        if (card.KindKey is "stopped" or "error")
+        {
+            _waitingToOpenPage = false;
+            ServicePageHost.HideBrowserSurface();
+            ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: false);
+            return;
+        }
+
+        if (card.KindKey == "starting" || _waitingToOpenPage)
+        {
+            _waitingToOpenPage = true;
+            ServicePageHost.HideBrowserSurface();
+            ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: true);
+            if (card.KindKey != "running") return;
+        }
+
+        ServicePageHost.ShowBrowser();
+        var page = await _webViews.ShowAsync(card.Key, initial, navigateIfNew: true).ConfigureAwait(true);
+        if (page is null)
+        {
+            ServicePageHost.ShowRuntimeMissing(_webViews.EnvironmentError ?? "");
+            return;
+        }
+
+        _waitingToOpenPage = false;
+        ServicePageHost.SyncChromeFromManager();
+    }
+
+    void SyncOpenServicePage()
+    {
+        if (!_vm.ShowServicePage) return;
+        var card = CurrentPageCard();
+        if (card is null)
+        {
+            ReturnToServiceList(keepAlive: true);
+            return;
+        }
+        ServicePageHost.BindService(card.Key, card.Name, card.Port, card.PageUrl ?? ServicePageHost.InitialUrl);
+        if (_waitingToOpenPage && card.KindKey == "running")
+        {
+            _ = PresentServicePageAsync(card, card.PageUrl ?? ServicePageHost.InitialUrl);
+            return;
+        }
+        if (card.KindKey is "stopped" or "error")
+        {
+            _waitingToOpenPage = false;
+            ServicePageHost.HideBrowserSurface();
+            ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: false);
+        }
+    }
+
+    ServiceCardVm? CurrentPageCard()
+    {
+        var key = ServicePageHost.ServiceId;
+        if (string.IsNullOrWhiteSpace(key)) key = _vm.SelectedServiceKey ?? "";
+        return _vm.Services.FirstOrDefault(s => string.Equals(s.Key, key, StringComparison.OrdinalIgnoreCase));
+    }
+
+    void StartAndOpenCurrentPage()
+    {
+        var card = CurrentPageCard();
+        if (card is null) return;
+        _waitingToOpenPage = true;
+        _host.Services.StartWithDeps(card.Key);
+        RefreshServices();
+        ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: true);
+    }
+
+    void ReturnToServiceList(bool keepAlive)
+    {
+        var key = ServicePageHost.ServiceId;
+        _waitingToOpenPage = false;
+        if (keepAlive) _webViews.HideActiveKeepAlive();
+        else if (!string.IsNullOrWhiteSpace(key)) _webViews.DisposeService(key);
+        ServicePageHost.HideBrowserSurface();
+        _vm.ShowServicePage = false;
+        SyncChrome();
+        RefreshLog();
+    }
+
+    void SyncWebViewSurface()
+    {
+        if (!_vm.ShowServices || !_vm.ShowServicePage || !IsVisible)
+            ServicePageHost.HideBrowserSurface();
+    }
+
+    void WithWebViewHidden(Action action)
+    {
+        ServicePageHost.HideBrowserSurface();
+        try { action(); }
+        finally
+        {
+            if (_vm.ShowServices && _vm.ShowServicePage && IsVisible)
+                _ = ResumeServicePageAsync();
+        }
+    }
+
+    void DisposeWebViews()
+    {
+        try { _webViews.Dispose(); } catch { /* shutdown must not throw */ }
     }
 
     bool TrySelectRow(object sender, out string key)

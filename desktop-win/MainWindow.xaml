@@ -45,79 +45,162 @@
                     <Button Style="{StaticResource UiCaptionCloseButton}" ToolTip="关闭"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="CaptionClose_Click" Content="×" FontSize="14"/>
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource UiGhostIconButton}" ToolTip="切换浅色/深色主题"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Theme_Click">
-                        <Grid Width="14" Height="14">
-                            <Path x:Name="ThemeMoonIcon" Width="14" Height="14" Stretch="Uniform"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.3" Fill="Transparent"
-                                  Data="M9.2,1.6 A5.6,5.6 0 1 0 12.4,9.4 A4.4,4.4 0 0 1 9.2,1.6 Z" />
-                            <Path x:Name="ThemeSunIcon" Width="14" Height="14" Stretch="Uniform" Visibility="Collapsed"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.3" Fill="Transparent"
-                                  Data="M7,3.2 A3.8,3.8 0 1 1 6.99,3.2 M7,0.8 V2 M7,12 V13.2 M0.8,7 H2 M12,7 H13.2 M2.2,2.2 L3.1,3.1 M10.9,10.9 L11.8,11.8 M11.8,2.2 L10.9,3.1 M3.1,10.9 L2.2,11.8" />
-                        </Grid>
-                    </Button>
-                    <Button Style="{StaticResource UiGhostIconButton}" ToolTip="立即刷新"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Refresh_Click">
-                        <Path Width="14" Height="14" Stretch="Uniform"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              StrokeThickness="1.3" Fill="Transparent"
-                              Data="M11.6,4.2 A4.6,4.6 0 1 0 12,7.2 M11.6,1.8 V4.4 H9" />
-                    </Button>
-                    <Button Style="{StaticResource UiGhostIconButton}" ToolTip="配置跟踪仓"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Repos_Click">
-                        <Path Width="14" Height="14" Stretch="Uniform"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              StrokeThickness="1.3" Fill="Transparent"
-                              Data="M1.6,4.2 H5.2 L6.4,5.6 H12.4 V11.6 H1.6 Z" />
-                    </Button>
-                    <Button Style="{StaticResource UiGhostIconButton}" ToolTip="密钥配置"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Secrets_Click">
-                        <Path Width="14" Height="14" Stretch="Uniform"
-                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                              StrokeThickness="1.3" Fill="Transparent"
-                              Data="M8.6,5.2 A2.4,2.4 0 1 0 8.6,8.8 L12.4,8.8 V10.4 H10.8 V8.8 M5.4,7 H5.41" />
-                    </Button>
-                </StackPanel>
 
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
-                    <TextBlock Text="{Binding SyncStatusText}" FontSize="11"
-                               Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <Border Background="{DynamicResource UiTonal}" CornerRadius="12" Padding="8,4" Margin="0,0,6,0"
-                            VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <local:SpendRingView DataContext="{Binding CursorRing}" Width="22" Height="22"
-                                                 ShowCaption="False" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding SpendText}" FontSize="11" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource UiText}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                <Grid>
+                    <DockPanel LastChildFill="True"
+                               Visibility="{Binding ShowMainChrome, Converter={StaticResource BoolToVis}}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource UiGhostIconButton}" ToolTip="切换浅色/深色主题"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Theme_Click">
+                                <Grid Width="14" Height="14">
+                                    <Path x:Name="ThemeMoonIcon" Width="14" Height="14" Stretch="Uniform"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.3" Fill="Transparent"
+                                          Data="M9.2,1.6 A5.6,5.6 0 1 0 12.4,9.4 A4.4,4.4 0 0 1 9.2,1.6 Z" />
+                                    <Path x:Name="ThemeSunIcon" Width="14" Height="14" Stretch="Uniform" Visibility="Collapsed"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.3" Fill="Transparent"
+                                          Data="M7,3.2 A3.8,3.8 0 1 1 6.99,3.2 M7,0.8 V2 M7,12 V13.2 M0.8,7 H2 M12,7 H13.2 M2.2,2.2 L3.1,3.1 M10.9,10.9 L11.8,11.8 M11.8,2.2 L10.9,3.1 M3.1,10.9 L2.2,11.8" />
+                                </Grid>
+                            </Button>
+                            <Button Style="{StaticResource UiGhostIconButton}" ToolTip="立即刷新"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Refresh_Click">
+                                <Path Width="14" Height="14" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.3" Fill="Transparent"
+                                      Data="M11.6,4.2 A4.6,4.6 0 1 0 12,7.2 M11.6,1.8 V4.4 H9" />
+                            </Button>
+                            <Button Style="{StaticResource UiGhostIconButton}" ToolTip="配置跟踪仓"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Repos_Click">
+                                <Path Width="14" Height="14" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.3" Fill="Transparent"
+                                      Data="M1.6,4.2 H5.2 L6.4,5.6 H12.4 V11.6 H1.6 Z" />
+                            </Button>
+                            <Button Style="{StaticResource UiGhostIconButton}" ToolTip="密钥配置"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Secrets_Click">
+                                <Path Width="14" Height="14" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.3" Fill="Transparent"
+                                      Data="M8.6,5.2 A2.4,2.4 0 1 0 8.6,8.8 L12.4,8.8 V10.4 H10.8 V8.8 M5.4,7 H5.41" />
+                            </Button>
                         </StackPanel>
-                    </Border>
-                    <TextBlock Text="{Binding StaleHint}" FontSize="10.5"
-                               Foreground="{DynamicResource UiWarn}" VerticalAlignment="Center"
-                               Visibility="{Binding StaleHint, Converter={StaticResource EmptyToVis}}" />
-                </StackPanel>
 
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Border Background="{DynamicResource UiTabTrack}" CornerRadius="15" Padding="2"
-                            BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
-                        <StackPanel Orientation="Horizontal">
-                            <Button x:Name="BoardTabButton" Content="工作流看板"
-                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="BoardTab_Click" />
-                            <Button x:Name="ServicesTabButton" Content="端口服务"
-                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="ServicesTab_Click" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                            <TextBlock Text="{Binding SyncStatusText}" FontSize="11"
+                                       Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <Border Background="{DynamicResource UiTonal}" CornerRadius="12" Padding="8,4" Margin="0,0,6,0"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <local:SpendRingView DataContext="{Binding CursorRing}" Width="22" Height="22"
+                                                         ShowCaption="False" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding SpendText}" FontSize="11" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource UiText}" VerticalAlignment="Center" Margin="4,0,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="{Binding StaleHint}" FontSize="10.5"
+                                       Foreground="{DynamicResource UiWarn}" VerticalAlignment="Center"
+                                       Visibility="{Binding StaleHint, Converter={StaticResource EmptyToVis}}" />
                         </StackPanel>
-                    </Border>
-                    <Button Content="维护服务" Style="{StaticResource UiLogAction}" Margin="8,0,0,0"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}"
-                            Click="Maintain_Click" />
-                </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Background="{DynamicResource UiTabTrack}" CornerRadius="15" Padding="2"
+                                    BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="BoardTabButton" Content="工作流看板"
+                                            shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="BoardTab_Click" />
+                                    <Button x:Name="ServicesTabButton" Content="端口服务"
+                                            shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="ServicesTab_Click" />
+                                </StackPanel>
+                            </Border>
+                            <Button Content="维护服务" Style="{StaticResource UiLogAction}" Margin="8,0,0,0"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                    Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}"
+                                    Click="Maintain_Click" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <DockPanel LastChildFill="True"
+                               Visibility="{Binding ShowPageChrome, Converter={StaticResource BoolToVis}}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
+                            <Button Style="{StaticResource UiPageTextButton}" Content="关闭页面"
+                                    ToolTip="关闭并释放此页面" Click="PageClose_Click"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                            <Button Style="{StaticResource UiPageTextButton}" Content="外部浏览器打开"
+                                    ToolTip="用系统默认浏览器打开当前地址" Click="PageOpenExternal_Click" Margin="2,0,0,0"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                            <Border Width="1" Height="16" Margin="8,0,4,0" VerticalAlignment="Center"
+                                    Background="{DynamicResource UiHairline}" />
+                        </StackPanel>
+
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource UiPageBackButton}" Click="PageBackToList_Click"
+                                    ToolTip="返回服务列表"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeThickness="1.5" Fill="Transparent"
+                                          Data="M8,2 L3,7 L8,12 M3,7 H13" VerticalAlignment="Center" />
+                                    <TextBlock Text="返回服务列表" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock x:Name="PageServiceNameText" Margin="10,0,0,0" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource UiText}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="140" />
+                            <Border x:Name="PagePortBadge" Margin="8,0,0,0" CornerRadius="6" Padding="7,1.5"
+                                    Background="{DynamicResource UiPortBadgeSelectedBg}" VerticalAlignment="Center">
+                                <TextBlock x:Name="PagePortBadgeText" FontFamily="{StaticResource MonoFont}" FontSize="11"
+                                           Foreground="{DynamicResource UiPortBadgeSelectedFg}" />
+                            </Border>
+                            <Button x:Name="PageBackButton" Style="{StaticResource UiPageNavButton}"
+                                    ToolTip="后退" Click="PageGoBack_Click" Margin="8,0,0,0"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Path Width="12" Height="12" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.5" Fill="Transparent" Data="M8,2 L3,7 L8,12" />
+                            </Button>
+                            <Button x:Name="PageForwardButton" Style="{StaticResource UiPageNavButton}"
+                                    ToolTip="前进" Click="PageGoForward_Click"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Path Width="12" Height="12" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.5" Fill="Transparent" Data="M4,2 L9,7 L4,12" />
+                            </Button>
+                            <Button x:Name="PageReloadButton" Style="{StaticResource UiPageNavButton}"
+                                    ToolTip="刷新" Click="PageReload_Click"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Path Width="12" Height="12" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.4" Fill="Transparent"
+                                      Data="M10.4,3.6 A4.2,4.2 0 1 0 11,7.4 M10.4,1.6 V4 H8" />
+                            </Button>
+                            <Button x:Name="PageResetButton" Style="{StaticResource UiPageNavButton}"
+                                    ToolTip="重置到初始地址" Click="PageReset_Click"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Path Width="12" Height="12" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.4" Fill="Transparent"
+                                      Data="M2.5,6.2 L6,2.8 L9.5,6.2 M3.4,5.8 V10.2 H8.6 V5.8" />
+                            </Button>
+                        </StackPanel>
+
+                        <Border x:Name="PageUrlChip" Background="{DynamicResource UiPageUrlBg}" CornerRadius="12"
+                                BorderBrush="{DynamicResource UiHairline}" BorderThickness="1"
+                                Padding="10,4" Margin="8,0,8,0" VerticalAlignment="Center" Height="26"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                            <TextBlock x:Name="PageUrlText" FontFamily="{StaticResource UiMono}" FontSize="11"
+                                       Foreground="{DynamicResource UiTextMuted}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </Border>
+                    </DockPanel>
+                </Grid>
             </DockPanel>
         </Border>
 
-        <Grid Margin="8,6,8,8">
+        <Grid>
+            <Grid Margin="8,6,8,8"
+                  Visibility="{Binding ShowMainChrome, Converter={StaticResource BoolToVis}}">
             <Grid Visibility="{Binding ShowBoard, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="92" />
@@ -255,6 +338,7 @@
             </Grid>
 
             <Grid Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}">
+                <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="126" />
                     <ColumnDefinition Width="8" />
@@ -408,7 +492,7 @@
                                                                         </Button>
                                                                         <Button Style="{StaticResource UiSvcIconButton}"
                                                                                 Tag="{Binding Key}" Click="OpenRow_Click"
-                                                                                ToolTip="在浏览器打开"
+                                                                                ToolTip="在软件内打开"
                                                                                 IsEnabled="{Binding CanOpen}">
                                                                             <Path Width="11" Height="11" Stretch="Uniform"
                                                                                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
@@ -495,7 +579,11 @@
                         </DockPanel>
                     </Border>
                 </Border>
+                </Grid>
             </Grid>
+            </Grid>
+            <local:ServiceWebViewHost x:Name="ServicePageHost"
+                                      Visibility="{Binding ShowPageChrome, Converter={StaticResource BoolToVis}}" />
         </Grid>
     </DockPanel>
     </Border>

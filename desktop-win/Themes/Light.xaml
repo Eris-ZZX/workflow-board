@@ -90,4 +90,7 @@
     <SolidColorBrush x:Key="UiPortBadgeFg" Color="#64748B" />
     <SolidColorBrush x:Key="UiPortBadgeSelectedBg" Color="#D3E3FD" />
     <SolidColorBrush x:Key="UiPortBadgeSelectedFg" Color="#1A73E8" />
+    <SolidColorBrush x:Key="UiPageNavBg" Color="#F8FAFD" />
+    <SolidColorBrush x:Key="UiPageUrlBg" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="UiPagePlaceholderBg" Color="#F8FAFD" />
 </ResourceDictionary>
