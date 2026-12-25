@@ -135,7 +135,7 @@
                                         Background="{Binding RailBackground}"
                                         BorderBrush="{Binding RailBorder}">
                                     <DockPanel>
-                                        <Border DockPanel.Dock="Left" Width="3.5" Height="28" CornerRadius="2"
+                                        <Border DockPanel.Dock="Left" Width="4" Height="28" CornerRadius="2"
                                                 Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="2,0,6,0" />
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="{Binding CountText}" FontSize="16" FontWeight="Bold"
@@ -267,7 +267,8 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
                             <Button Content="全部启动" Style="{StaticResource UiSideActionPrimary}" Click="StartAll_Click" />
-                            <Button Content="全部停止" Style="{StaticResource UiSideAction}" Click="StopAll_Click" />
+                            <Button Content="全部停止" Style="{StaticResource UiSideAction}" Click="StopAll_Click"
+                                    Background="{DynamicResource UiRowStopBg}" Foreground="{DynamicResource UiRowStopFg}" />
                             <Button Content="刷新" Style="{StaticResource UiSideAction}" Margin="0" Click="RefreshServices_Click" />
                         </StackPanel>
                         <StackPanel>
@@ -348,10 +349,10 @@
                                                             Tag="{Binding Key}" Click="RestartRow_Click"
                                                             IsEnabled="{Binding CanRestart}"
                                                             Visibility="{Binding ShowRestart, Converter={StaticResource BoolToVis}}" />
-                                                    <Button Content="停止" Style="{StaticResource UiRowOutlinedButton}"
+                                                    <Button Content="停止" Style="{StaticResource UiRowStopButton}"
                                                             Tag="{Binding Key}" Click="StopRow_Click"
                                                             IsEnabled="{Binding CanStop}" />
-                                                    <Button Content="打开" Style="{StaticResource UiRowOutlinedButton}"
+                                                    <Button Content="打开" Style="{StaticResource UiRowOpenButton}"
                                                             Tag="{Binding Key}" Click="OpenRow_Click"
                                                             IsEnabled="{Binding CanOpen}" />
                                                 </StackPanel>
@@ -378,7 +379,7 @@
                 <GridSplitter Grid.Column="3" Style="{StaticResource UiGridSplitter}" />
 
                 <Border Grid.Column="4" Background="{DynamicResource UiTonal}" CornerRadius="14" Padding="6">
-                    <Border Background="{DynamicResource UiLogBg}" CornerRadius="14"
+                    <Border Background="{DynamicResource UiLogSurface}" CornerRadius="14"
                             BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
                         <DockPanel>
                             <Border DockPanel.Dock="Top" Height="32" Padding="10,0"
@@ -404,18 +405,14 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
-                            <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" Padding="8,6">
-                                <ItemsControl ItemsSource="{Binding LogLines}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Text}" Foreground="{Binding Foreground}"
-                                                       TextWrapping="Wrap" FontFamily="{StaticResource UiMono}"
-                                                       FontSize="12" LineHeight="18"
-                                                       LineStackingStrategy="BlockLineHeight" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
+                            <RichTextBox x:Name="LogBox" IsReadOnly="True" BorderThickness="0"
+                                         Background="Transparent" IsDocumentEnabled="False"
+                                         Padding="14,10" VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Disabled"
+                                         FontFamily="{StaticResource MonoFont}" FontSize="11.5">
+                                <FlowDocument PagePadding="0" Background="Transparent"
+                                              FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
+                            </RichTextBox>
                         </DockPanel>
                     </Border>
                 </Border>

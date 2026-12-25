@@ -31,24 +31,25 @@
     <SolidColorBrush x:Key="UiSidebarAction" Color="#242934" />
     <SolidColorBrush x:Key="UiSidebarActionHover" Color="#2B313E" />
     <SolidColorBrush x:Key="UiLogBg" Color="#242934" />
+    <SolidColorBrush x:Key="UiLogSurface" Color="#0E1117" />
     <SolidColorBrush x:Key="UiLogError" Color="#F2B8B5" />
     <SolidColorBrush x:Key="UiDotRunning" Color="#6DD58C" />
     <SolidColorBrush x:Key="UiDotStarting" Color="#FFB95C" />
     <SolidColorBrush x:Key="UiDotStopped" Color="#8E9099" />
     <SolidColorBrush x:Key="UiDotError" Color="#F2B8B5" />
     <SolidColorBrush x:Key="UiRingTrack" Color="#2F3542" />
-    <SolidColorBrush x:Key="UiWfBacklog" Color="#C4C6D0" />
-    <SolidColorBrush x:Key="UiWfDoing" Color="#D3E3FD" />
-    <SolidColorBrush x:Key="UiWfReview" Color="#FFDDB3" />
-    <SolidColorBrush x:Key="UiWfReviewed" Color="#EADDFF" />
-    <SolidColorBrush x:Key="UiWfBlocked" Color="#F9DEDC" />
-    <SolidColorBrush x:Key="UiWfDone" Color="#C4EED0" />
-    <SolidColorBrush x:Key="UiWfBacklogSoft" Color="#2F323A" />
-    <SolidColorBrush x:Key="UiWfDoingSoft" Color="#004A77" />
-    <SolidColorBrush x:Key="UiWfReviewSoft" Color="#5A3B00" />
-    <SolidColorBrush x:Key="UiWfReviewedSoft" Color="#4F378B" />
-    <SolidColorBrush x:Key="UiWfBlockedSoft" Color="#601410" />
-    <SolidColorBrush x:Key="UiWfDoneSoft" Color="#0F5223" />
+    <SolidColorBrush x:Key="UiWfBacklog" Color="#94A3B8" />
+    <SolidColorBrush x:Key="UiWfDoing" Color="#60A5FA" />
+    <SolidColorBrush x:Key="UiWfReview" Color="#FBBF24" />
+    <SolidColorBrush x:Key="UiWfReviewed" Color="#A78BFA" />
+    <SolidColorBrush x:Key="UiWfBlocked" Color="#F87171" />
+    <SolidColorBrush x:Key="UiWfDone" Color="#34D399" />
+    <SolidColorBrush x:Key="UiWfBacklogSoft" Color="#1E293B" />
+    <SolidColorBrush x:Key="UiWfDoingSoft" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="UiWfReviewSoft" Color="#422006" />
+    <SolidColorBrush x:Key="UiWfReviewedSoft" Color="#3B2764" />
+    <SolidColorBrush x:Key="UiWfBlockedSoft" Color="#3F1D24" />
+    <SolidColorBrush x:Key="UiWfDoneSoft" Color="#064E3B" />
     <SolidColorBrush x:Key="UiEdgeBg" Color="#111318" />
     <SolidColorBrush x:Key="UiEdgeStroke" Color="#2F3542" />
     <SolidColorBrush x:Key="UiInputBg" Color="#242934" />
@@ -65,4 +66,16 @@
     <SolidColorBrush x:Key="UiCloseHover" Color="#C42B1C" />
     <SolidColorBrush x:Key="UiOnClose" Color="#FFFFFF" />
     <Color x:Key="UiShadowColor">#000000</Color>
+    <SolidColorBrush x:Key="UiRowStartBg" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="UiRowStartFg" Color="#93C5FD" />
+    <SolidColorBrush x:Key="UiRowStartHover" Color="#254A75" />
+    <SolidColorBrush x:Key="UiRowRestartBg" Color="#2A3140" />
+    <SolidColorBrush x:Key="UiRowRestartFg" Color="#E2E8F0" />
+    <SolidColorBrush x:Key="UiRowRestartHover" Color="#343C4D" />
+    <SolidColorBrush x:Key="UiRowStopBg" Color="#3F1D24" />
+    <SolidColorBrush x:Key="UiRowStopFg" Color="#FCA5A5" />
+    <SolidColorBrush x:Key="UiRowStopHover" Color="#4C242C" />
+    <SolidColorBrush x:Key="UiRowOpenFg" Color="#94A3B8" />
+    <SolidColorBrush x:Key="UiRowOpenHoverBg" Color="#2A3140" />
+    <SolidColorBrush x:Key="UiRowOpenHoverFg" Color="#60A5FA" />
 </ResourceDictionary>

@@ -1,9 +1,12 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using WorkflowBoard.Core.Secrets;
 using WorkflowBoard.Core.Services;
@@ -27,6 +30,10 @@ public partial class MainWindow : Window
     int _logGate;
     string _lastLogKey = "";
     long _lastLogLength = -1;
+    readonly List<string> _renderedLog = new();
+    static readonly Regex LogTimestamp = new(
+        @"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     public MainWindow(AppHost host, Action hideToTray, Action openRepos, Action openSecrets, Func<bool, Task> refreshAll)
     {
@@ -63,6 +70,7 @@ public partial class MainWindow : Window
     void OnThemeChanged()
     {
         _vm.RefreshTheme();
+        RecolorLogDocument();
         SyncChrome();
         SyncThemeIcon();
         ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
@@ -209,8 +217,7 @@ public partial class MainWindow : Window
             var key = _vm.SelectedServiceKey;
             if (string.IsNullOrEmpty(key))
             {
-                _vm.LogLines.Clear();
-                _vm.NotifyLogChanged();
+                ReplaceLog(Array.Empty<LogLineVm>());
                 return;
             }
             var path = Path.Combine(_host.ServicesRoot, "logs", key + ".log");
@@ -218,17 +225,20 @@ public partial class MainWindow : Window
             {
                 if (_lastLogKey != key)
                 {
-                    _vm.LogLines.Clear();
-                    _vm.LogLines.Add(new LogLineVm { Text = "尚无日志文件 logs/" + key + ".log" });
+                    ReplaceLog(new[] { new LogLineVm { Text = "尚无日志文件 logs/" + key + ".log" } });
                     _lastLogKey = key;
                     _lastLogLength = -1;
-                    _vm.NotifyLogChanged();
                 }
                 return;
             }
 
             var info = new FileInfo(path);
             if (_lastLogKey == key && info.Length == _lastLogLength) return;
+            if (_lastLogKey != key)
+            {
+                _renderedLog.Clear();
+                LogBox.Document.Blocks.Clear();
+            }
             _lastLogKey = key;
             _lastLogLength = info.Length;
 
@@ -239,23 +249,15 @@ public partial class MainWindow : Window
 
             var lines = text.Replace("\r\n", "\n").Split('\n');
             var take = lines.Length > 400 ? lines[^400..] : lines;
-            _vm.LogLines.Clear();
-            foreach (var line in take)
-            {
-                _vm.LogLines.Add(new LogLineVm
-                {
-                    Text = line,
-                    IsError = IsErrorLine(line),
-                });
-            }
-            _vm.NotifyLogChanged();
-            if (_vm.FollowLog) LogScroll.ScrollToEnd();
+            var next = new LogLineVm[take.Length];
+            for (var i = 0; i < take.Length; i++)
+                next[i] = new LogLineVm { Text = take[i], IsError = IsErrorLine(take[i]) };
+            SyncLogDocument(next);
+            if (_vm.FollowLog) LogBox.ScrollToEnd();
         }
         catch (Exception ex)
         {
-            _vm.LogLines.Clear();
-            _vm.LogLines.Add(new LogLineVm { Text = "日志读取失败：" + SafeMessage(ex), IsError = true });
-            _vm.NotifyLogChanged();
+            ReplaceLog(new[] { new LogLineVm { Text = "日志读取失败：" + SafeMessage(ex), IsError = true } });
         }
         finally
         {
@@ -421,13 +423,115 @@ public partial class MainWindow : Window
     {
         _vm.FollowLog = !_vm.FollowLog;
         SyncChrome();
-        if (_vm.FollowLog) LogScroll.ScrollToEnd();
+        if (_vm.FollowLog) LogBox.ScrollToEnd();
     }
 
-    void ClearLog_Click(object sender, RoutedEventArgs e)
+    void ClearLog_Click(object sender, RoutedEventArgs e) => ReplaceLog(Array.Empty<LogLineVm>());
+
+    void ReplaceLog(IReadOnlyList<LogLineVm> lines)
     {
         _vm.LogLines.Clear();
+        foreach (var line in lines) _vm.LogLines.Add(line);
         _vm.NotifyLogChanged();
+        _renderedLog.Clear();
+        LogBox.Document.Blocks.Clear();
+        foreach (var line in lines)
+        {
+            _renderedLog.Add(line.Text);
+            LogBox.Document.Blocks.Add(MakeLogParagraph(line));
+        }
+    }
+
+    void SyncLogDocument(IReadOnlyList<LogLineVm> next)
+    {
+        var drop = PrefixDrop(_renderedLog, next);
+        if (drop < 0)
+        {
+            ReplaceLog(next);
+            return;
+        }
+
+        for (var i = 0; i < drop && LogBox.Document.Blocks.FirstBlock != null; i++)
+        {
+            LogBox.Document.Blocks.Remove(LogBox.Document.Blocks.FirstBlock);
+            if (_renderedLog.Count > 0) _renderedLog.RemoveAt(0);
+        }
+
+        var keep = _renderedLog.Count;
+        for (var i = keep; i < next.Count; i++)
+        {
+            _renderedLog.Add(next[i].Text);
+            LogBox.Document.Blocks.Add(MakeLogParagraph(next[i]));
+        }
+
+        _vm.LogLines.Clear();
+        foreach (var line in next) _vm.LogLines.Add(line);
+        _vm.NotifyLogChanged();
+    }
+
+    static int PrefixDrop(IReadOnlyList<string> previous, IReadOnlyList<LogLineVm> next)
+    {
+        if (previous.Count == 0) return next.Count == 0 ? 0 : -1;
+        for (var drop = 0; drop <= previous.Count; drop++)
+        {
+            var kept = previous.Count - drop;
+            if (kept > next.Count) continue;
+            var match = true;
+            for (var i = 0; i < kept; i++)
+            {
+                if (!string.Equals(previous[drop + i], next[i].Text, StringComparison.Ordinal))
+                {
+                    match = false;
+                    break;
+                }
+            }
+            if (match) return drop;
+        }
+        return -1;
+    }
+
+    Paragraph MakeLogParagraph(LogLineVm line)
+    {
+        var paragraph = new Paragraph
+        {
+            Margin = new Thickness(14, 0, 0, 5),
+            TextIndent = -14,
+            LineHeight = 18,
+            FontFamily = (FontFamily)FindResource("MonoFont"),
+            FontSize = 11.5,
+            Tag = line,
+        };
+        var text = line.Text ?? "";
+        var stamp = LogTimestamp.Match(text);
+        if (stamp.Success)
+        {
+            paragraph.Inlines.Add(new Run(stamp.Value) { Foreground = ThemeBrushes.TextFaint });
+            var rest = text[stamp.Length..];
+            if (rest.Length > 0)
+                paragraph.Inlines.Add(new Run(rest) { Foreground = line.Foreground });
+        }
+        else
+        {
+            paragraph.Inlines.Add(new Run(text) { Foreground = line.Foreground });
+        }
+        return paragraph;
+    }
+
+    void RecolorLogDocument()
+    {
+        foreach (var block in LogBox.Document.Blocks)
+        {
+            if (block is not Paragraph paragraph || paragraph.Tag is not LogLineVm line) continue;
+            var first = true;
+            foreach (var inline in paragraph.Inlines)
+            {
+                if (inline is not Run run) continue;
+                run.Foreground = first && LogTimestamp.IsMatch(line.Text ?? "")
+                    ? ThemeBrushes.TextFaint
+                    : line.Foreground;
+                first = false;
+            }
+        }
     }
 
     static bool IsErrorLine(string line)
