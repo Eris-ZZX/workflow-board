@@ -24,7 +24,24 @@ public static class ServicePageUrls
     }
 
     public static string? InitialUrl(string? key, string? name, string? group, int port) =>
-        HasBrowsablePage(key, name, group, port) ? "http://127.0.0.1:" + port : null;
+        HasBrowsablePage(key, name, group, port) ? "http://localhost:" + port : null;
+
+    /// <summary>
+    /// Periodic BindService refreshes must keep the in-page URL when the same
+    /// service is already open; only a service switch resets to the entry URL.
+    /// </summary>
+    public static string CurrentUrlAfterBind(
+        string? previousServiceId,
+        string? previousCurrentUrl,
+        string serviceId,
+        string initialUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(previousServiceId)
+            && string.Equals(previousServiceId, serviceId, StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(previousCurrentUrl))
+            return previousCurrentUrl;
+        return initialUrl;
+    }
 
     public static string? ResetUrl(string? initialUrl) =>
         string.IsNullOrWhiteSpace(initialUrl) ? null : initialUrl.Trim();

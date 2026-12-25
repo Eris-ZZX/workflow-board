@@ -5,7 +5,8 @@
     <Grid>
         <Grid x:Name="WebViewHost" />
 
-        <Border x:Name="PlaceholderCard" Visibility="Collapsed" Background="{DynamicResource UiPagePlaceholderBg}"
+        <Border x:Name="PlaceholderCard" Visibility="Collapsed" IsHitTestVisible="False"
+                Background="{DynamicResource UiPagePlaceholderBg}"
                 Margin="28" CornerRadius="16" Padding="28,24" MaxWidth="460"
                 HorizontalAlignment="Center" VerticalAlignment="Center"
                 BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">

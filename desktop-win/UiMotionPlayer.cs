@@ -37,6 +37,9 @@ public static class UiMotionPlayer
     public static void PlayEnter(FrameworkElement? element, UiMotionKind kind)
     {
         if (element is null) return;
+        if (!UiMotionHostPolicy.CanAnimateElement(element.Name) || ContainsHwndHost(element))
+            return;
+
         var motion = Motions.GetValue(element, static _ => new ElementMotion());
         var token = motion.Session.Begin(kind, ClientAnimationsEnabled);
         var plan = UiMotion.Plan(kind, ClientAnimationsEnabled);
@@ -45,8 +48,7 @@ public static class UiMotionPlayer
 
         if (!plan.Animate)
         {
-            ApplyPose(element, motion, UiMotion.FinalPose(kind));
-            motion.Session.Complete(token);
+            FinishEnter(element, motion, kind, token);
             return;
         }
 
@@ -62,8 +64,7 @@ public static class UiMotionPlayer
         opacity.Completed += (_, _) =>
         {
             if (!motion.Session.Complete(token)) return;
-            StopClocks(element, motion);
-            ApplyPose(element, motion, UiMotion.FinalPose(kind));
+            FinishEnter(element, motion, kind, token);
         };
         element.BeginAnimation(UIElement.OpacityProperty, opacity);
         motion.Translate.BeginAnimation(TranslateTransform.YProperty, offset);
@@ -71,7 +72,9 @@ public static class UiMotionPlayer
 
     public static void PlayWindowEnter(Window? window)
     {
-        if (window?.Content is FrameworkElement root)
+        if (window is null) return;
+        if (!UiMotionHostPolicy.CanAnimateWindow(window.GetType().Name)) return;
+        if (window.Content is FrameworkElement root)
             PlayEnter(root, UiMotionKind.Window);
     }
 
@@ -79,6 +82,16 @@ public static class UiMotionPlayer
     {
         if (sender is Window window)
             PlayWindowEnter(window);
+    }
+
+    static void FinishEnter(FrameworkElement element, ElementMotion motion, UiMotionKind kind, int token)
+    {
+        motion.Session.Complete(token);
+        StopClocks(element, motion);
+        ApplyPose(element, motion, UiMotion.FinalPose(kind));
+        if (!UiMotionHostPolicy.ClearsRenderTransformAfterEnter) return;
+        element.ClearValue(UIElement.RenderTransformProperty);
+        element.ClearValue(UIElement.RenderTransformOriginProperty);
     }
 
     static void OnThumbEnter(object sender, MouseEventArgs e) => FadeThumb(sender, active: true);
@@ -131,13 +144,27 @@ public static class UiMotionPlayer
         {
             motion.Scale.ScaleX = plan.ToScale;
             motion.Scale.ScaleY = plan.ToScale;
+            if (!pressed) ClearPressTransform(button);
             return;
         }
 
         var duration = TimeSpan.FromMilliseconds(plan.DurationMs);
         var easing = CreateEase(plan.Easing);
-        motion.Scale.BeginAnimation(ScaleTransform.ScaleXProperty, CreateDouble(motion.Scale.ScaleX, plan.ToScale, duration, easing));
-        motion.Scale.BeginAnimation(ScaleTransform.ScaleYProperty, CreateDouble(motion.Scale.ScaleY, plan.ToScale, duration, easing));
+        var scaleX = CreateDouble(motion.Scale.ScaleX, plan.ToScale, duration, easing);
+        var scaleY = CreateDouble(motion.Scale.ScaleY, plan.ToScale, duration, easing);
+        if (!pressed)
+        {
+            scaleX.Completed += (_, _) => ClearPressTransform(button);
+        }
+        motion.Scale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
+        motion.Scale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
+    }
+
+    static void ClearPressTransform(Button button)
+    {
+        if (button.IsPressed) return;
+        button.ClearValue(UIElement.RenderTransformProperty);
+        button.ClearValue(UIElement.RenderTransformOriginProperty);
     }
 
     static void EnsureTransforms(FrameworkElement element, ElementMotion motion)
@@ -190,6 +217,19 @@ public static class UiMotionPlayer
             current = VisualTreeHelper.GetParent(current);
         }
         return null;
+    }
+
+    static bool ContainsHwndHost(DependencyObject? root)
+    {
+        if (root is null) return false;
+        if (root is System.Windows.Interop.HwndHost) return true;
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            if (ContainsHwndHost(VisualTreeHelper.GetChild(root, i)))
+                return true;
+        }
+        return false;
     }
 
     sealed class ElementMotion

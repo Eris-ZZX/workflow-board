@@ -26,6 +26,8 @@
     <Compile Include="..\desktop-win\IssueMarkdownParser.cs" Link="IssueMarkdownParser.cs" />
     <Compile Include="..\desktop-win\IssueTypeBoard.cs" Link="IssueTypeBoard.cs" />
     <Compile Include="..\desktop-win\UiMotion.cs" Link="UiMotion.cs" />
+    <Compile Include="..\desktop-win\UiMotionHostPolicy.cs" Link="UiMotionHostPolicy.cs" />
+    <Compile Include="..\desktop-win\ServiceWebViewAppearance.cs" Link="ServiceWebViewAppearance.cs" />
   </ItemGroup>
 
 </Project>

@@ -76,6 +76,7 @@ public partial class MainWindow : Window
         {
             CaptureMotionBaseline();
             _motionReady = true;
+            PlayMainPaneEnter();
             _serviceTimer.Start();
             _logTimer.Start();
             await RefreshAsync(force: true);
@@ -91,8 +92,9 @@ public partial class MainWindow : Window
                 return;
             }
             if (_mainHiddenOnce)
-                UiMotionPlayer.PlayEnter(ChromeRoot, UiMotionKind.Window);
+                PlayMainPaneEnter();
         };
+        Activated += (_, _) => FocusServicePageIfNeeded();
         StateChanged += (_, _) => SyncCaptionState();
         SourceInitialized += (_, _) =>
         {
@@ -146,7 +148,10 @@ public partial class MainWindow : Window
         else if (propertyName == nameof(ShellViewModel.ShowPageChrome) && _vm.ShowPageChrome != _motionShowPage)
         {
             _motionShowPage = _vm.ShowPageChrome;
-            UiMotionPlayer.PlayEnter(_vm.ShowPageChrome ? ServicePageHost : ServicesPane, UiMotionKind.View);
+            if (!_vm.ShowPageChrome)
+                UiMotionPlayer.PlayEnter(ServicesPane, UiMotionKind.View);
+            else
+                FocusServicePageIfNeeded();
         }
         else if (propertyName == nameof(ShellViewModel.SelectedColumnKey)
                  && !string.Equals(_vm.SelectedColumnKey, _motionColumn, StringComparison.Ordinal))
@@ -201,6 +206,23 @@ public partial class MainWindow : Window
         SyncChrome();
         SyncThemeIcon();
         ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        _webViews.ApplyCanvasBackground();
+    }
+
+    void PlayMainPaneEnter()
+    {
+        if (_vm.ShowPageChrome)
+        {
+            FocusServicePageIfNeeded();
+            return;
+        }
+        UiMotionPlayer.PlayEnter(_vm.ShowBoard ? BoardPane : ServicesPane, UiMotionKind.View);
+    }
+
+    void FocusServicePageIfNeeded()
+    {
+        if (!_vm.ShowServicePage || !IsVisible) return;
+        _webViews.FocusActiveView();
     }
 
     void SyncCaptionState()
@@ -612,6 +634,7 @@ public partial class MainWindow : Window
 
         _waitingToOpenPage = false;
         ServicePageHost.SyncChromeFromManager();
+        _webViews.FocusActiveView();
     }
 
     void SyncOpenServicePage()
