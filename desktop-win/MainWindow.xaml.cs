@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         ServicePageHost.ClosePageRequested += (_, _) => ReturnToServiceList(keepAlive: false);
         ServicePageHost.OpenExternalRequested += (_, url) => OpenUrl(url);
         ServicePageHost.StartAndOpenRequested += (_, _) => StartAndOpenCurrentPage();
+        ServicePageHost.ChromeChanged += (_, _) => SyncPageChrome();
 
         _serviceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _serviceTimer.Tick += (_, _) => RefreshServices();
@@ -164,7 +165,32 @@ public partial class MainWindow : Window
         FilterStoppedButton.Style = (Style)FindResource(_vm.FilterStopped ? "UiSideFilterSelected" : "UiSideFilter");
         FilterErrorButton.Style = (Style)FindResource(_vm.FilterError ? "UiSideFilterSelected" : "UiSideFilter");
         FollowLogButton.Style = (Style)FindResource(_vm.FollowLog ? "UiLogActionOn" : "UiLogAction");
+        SyncPageChrome();
     }
+
+    void SyncPageChrome()
+    {
+        if (!_vm.ShowPageChrome) return;
+        PageServiceNameText.Text = ServicePageHost.ServiceName;
+        PagePortBadgeText.Text = ServicePageHost.Port > 0 ? ":" + ServicePageHost.Port : "";
+        PagePortBadge.Visibility = ServicePageHost.Port > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var url = ServicePageHost.CurrentUrl;
+        PageUrlText.Text = url;
+        PageUrlText.ToolTip = url;
+        PageUrlChip.ToolTip = url;
+        PageBackButton.IsEnabled = ServicePageHost.CanGoBack;
+        PageForwardButton.IsEnabled = ServicePageHost.CanGoForward;
+        PageReloadButton.IsEnabled = ServicePageHost.NavReady;
+        PageResetButton.IsEnabled = ServicePageHost.NavReady;
+    }
+
+    void PageBackToList_Click(object sender, RoutedEventArgs e) => ReturnToServiceList(keepAlive: true);
+    void PageClose_Click(object sender, RoutedEventArgs e) => ServicePageHost.RequestClosePage();
+    void PageOpenExternal_Click(object sender, RoutedEventArgs e) => ServicePageHost.RequestOpenExternal();
+    void PageGoBack_Click(object sender, RoutedEventArgs e) => ServicePageHost.GoBack();
+    void PageGoForward_Click(object sender, RoutedEventArgs e) => ServicePageHost.GoForward();
+    void PageReload_Click(object sender, RoutedEventArgs e) => ServicePageHost.Reload();
+    void PageReset_Click(object sender, RoutedEventArgs e) => ServicePageHost.ResetToInitial();
 
     internal void OpenRepoPicker()
     {

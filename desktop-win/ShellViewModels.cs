@@ -101,6 +101,8 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         {
             if (!Set(ref _showBoard, value)) return;
             Raise(nameof(ShowServices));
+            Raise(nameof(ShowPageChrome));
+            Raise(nameof(ShowMainChrome));
         }
     }
     public bool ShowServices => !_showBoard;
@@ -111,9 +113,13 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         {
             if (!Set(ref _showServicePage, value)) return;
             Raise(nameof(ShowServiceList));
+            Raise(nameof(ShowPageChrome));
+            Raise(nameof(ShowMainChrome));
         }
     }
     public bool ShowServiceList => !_showServicePage;
+    public bool ShowPageChrome => ShowServices && _showServicePage;
+    public bool ShowMainChrome => !ShowPageChrome;
     public SpendRingVm CursorRing { get => _cursorRing; set => Set(ref _cursorRing, value); }
 
     public string ServiceFilter

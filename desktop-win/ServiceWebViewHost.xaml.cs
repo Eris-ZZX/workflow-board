@@ -8,6 +8,8 @@ public partial class ServiceWebViewHost : UserControl
 {
     ServiceWebViewManager? _manager;
     string _serviceId = "";
+    string _serviceName = "";
+    int _port;
     string _initialUrl = "";
     string _currentUrl = "";
     PlaceholderKind _placeholder = PlaceholderKind.None;
@@ -22,11 +24,17 @@ public partial class ServiceWebViewHost : UserControl
     public event EventHandler? ClosePageRequested;
     public event EventHandler<string>? OpenExternalRequested;
     public event EventHandler? StartAndOpenRequested;
+    public event EventHandler? ChromeChanged;
 
     public string ServiceId => _serviceId;
+    public string ServiceName => _serviceName;
+    public int Port => _port;
     public string InitialUrl => _initialUrl;
     public string CurrentUrl => string.IsNullOrWhiteSpace(_currentUrl) ? _initialUrl : _currentUrl;
     public Panel WebViewPanel => WebViewHost;
+    public bool NavReady => _placeholder == PlaceholderKind.None && _manager?.ActivePage != null;
+    public bool CanGoBack => NavReady && _manager!.CanGoBack;
+    public bool CanGoForward => NavReady && _manager!.CanGoForward;
 
     public void Attach(ServiceWebViewManager manager)
     {
@@ -43,14 +51,11 @@ public partial class ServiceWebViewHost : UserControl
     public void BindService(string serviceId, string name, int port, string initialUrl)
     {
         _serviceId = serviceId;
+        _serviceName = name;
+        _port = port;
         _initialUrl = initialUrl;
         _currentUrl = initialUrl;
-        ServiceNameText.Text = name;
-        PortBadgeText.Text = port > 0 ? ":" + port : "";
-        PortBadge.Visibility = port > 0 ? Visibility.Visible : Visibility.Collapsed;
-        UrlText.Text = initialUrl;
-        UrlText.ToolTip = initialUrl;
-        SyncNavButtons();
+        RaiseChromeChanged();
     }
 
     public void ShowBrowser()
@@ -64,6 +69,8 @@ public partial class ServiceWebViewHost : UserControl
     public void ShowNotRunning(string name, int port, bool starting)
     {
         _placeholder = starting ? PlaceholderKind.Starting : PlaceholderKind.NotRunning;
+        _serviceName = name;
+        _port = port;
         WebViewHost.Visibility = Visibility.Collapsed;
         PlaceholderCard.Visibility = Visibility.Visible;
         PlaceholderTitle.Text = starting ? "服务正在启动" : "服务未运行";
@@ -73,9 +80,8 @@ public partial class ServiceWebViewHost : UserControl
         PlaceholderPrimaryButton.Content = starting ? "正在启动…" : "启动并打开";
         PlaceholderPrimaryButton.IsEnabled = !starting;
         PlaceholderPrimaryButton.Visibility = Visibility.Visible;
-        SetNavEnabled(false);
-        UrlText.Text = _initialUrl;
-        UrlText.ToolTip = _initialUrl;
+        _currentUrl = _initialUrl;
+        RaiseChromeChanged();
     }
 
     public void ShowRuntimeMissing(string message)
@@ -90,15 +96,14 @@ public partial class ServiceWebViewHost : UserControl
         PlaceholderPrimaryButton.Content = "用外部浏览器打开";
         PlaceholderPrimaryButton.IsEnabled = true;
         PlaceholderPrimaryButton.Visibility = Visibility.Visible;
-        SetNavEnabled(false);
-        UrlText.Text = CurrentUrl;
-        UrlText.ToolTip = CurrentUrl;
+        RaiseChromeChanged();
     }
 
     public void HideBrowserSurface()
     {
         WebViewHost.Visibility = Visibility.Collapsed;
         _manager?.HideAll();
+        RaiseChromeChanged();
     }
 
     public void SyncChromeFromManager()
@@ -107,9 +112,21 @@ public partial class ServiceWebViewHost : UserControl
         var url = _manager.CurrentUrl;
         if (!string.IsNullOrWhiteSpace(url))
             _currentUrl = url;
-        UrlText.Text = CurrentUrl;
-        UrlText.ToolTip = CurrentUrl;
-        SyncNavButtons();
+        RaiseChromeChanged();
+    }
+
+    public void GoBack() => _manager?.GoBack();
+    public void GoForward() => _manager?.GoForward();
+    public void Reload() => _manager?.Reload();
+    public void ResetToInitial() => _manager?.ResetToInitial();
+
+    public void RequestClosePage() => ClosePageRequested?.Invoke(this, EventArgs.Empty);
+
+    public void RequestOpenExternal()
+    {
+        var url = CurrentUrl;
+        if (!string.IsNullOrWhiteSpace(url))
+            OpenExternalRequested?.Invoke(this, url);
     }
 
     void RoundedClip_SizeChanged(object sender, SizeChangedEventArgs e) => ClipRounded(sender as FrameworkElement);
@@ -132,50 +149,17 @@ public partial class ServiceWebViewHost : UserControl
 
     void BackToList_Click(object sender, RoutedEventArgs e) => BackToListRequested?.Invoke(this, EventArgs.Empty);
 
-    void ClosePage_Click(object sender, RoutedEventArgs e) => ClosePageRequested?.Invoke(this, EventArgs.Empty);
-
-    void OpenExternal_Click(object sender, RoutedEventArgs e)
-    {
-        var url = CurrentUrl;
-        if (!string.IsNullOrWhiteSpace(url))
-            OpenExternalRequested?.Invoke(this, url);
-    }
-
-    void GoBack_Click(object sender, RoutedEventArgs e) => _manager?.GoBack();
-    void GoForward_Click(object sender, RoutedEventArgs e) => _manager?.GoForward();
-    void Reload_Click(object sender, RoutedEventArgs e) => _manager?.Reload();
-    void Reset_Click(object sender, RoutedEventArgs e) => _manager?.ResetToInitial();
-
     void PlaceholderPrimary_Click(object sender, RoutedEventArgs e)
     {
         if (_placeholder == PlaceholderKind.RuntimeMissing)
         {
-            var url = CurrentUrl;
-            if (!string.IsNullOrWhiteSpace(url))
-                OpenExternalRequested?.Invoke(this, url);
+            RequestOpenExternal();
             return;
         }
         StartAndOpenRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    void SyncNavButtons()
-    {
-        var ready = _placeholder == PlaceholderKind.None && _manager?.ActivePage != null;
-        BackButton.IsEnabled = ready && _manager!.CanGoBack;
-        ForwardButton.IsEnabled = ready && _manager!.CanGoForward;
-        SetNavEnabled(ready);
-        if (ready)
-        {
-            BackButton.IsEnabled = _manager!.CanGoBack;
-            ForwardButton.IsEnabled = _manager.CanGoForward;
-        }
-    }
-
-    void SetNavEnabled(bool enabled)
-    {
-        BackButton.IsEnabled = enabled && (_manager?.CanGoBack ?? false);
-        ForwardButton.IsEnabled = enabled && (_manager?.CanGoForward ?? false);
-    }
+    void RaiseChromeChanged() => ChromeChanged?.Invoke(this, EventArgs.Empty);
 
     enum PlaceholderKind
     {
