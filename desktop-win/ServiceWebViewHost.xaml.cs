@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace WorkflowBoard;
 
@@ -17,7 +16,6 @@ public partial class ServiceWebViewHost : UserControl
     public ServiceWebViewHost()
     {
         InitializeComponent();
-        SizeChanged += (_, _) => ClipRounded(PageClip);
     }
 
     public event EventHandler? BackToListRequested;
@@ -127,20 +125,6 @@ public partial class ServiceWebViewHost : UserControl
         var url = CurrentUrl;
         if (!string.IsNullOrWhiteSpace(url))
             OpenExternalRequested?.Invoke(this, url);
-    }
-
-    void RoundedClip_SizeChanged(object sender, SizeChangedEventArgs e) => ClipRounded(sender as FrameworkElement);
-
-    static void ClipRounded(FrameworkElement? element)
-    {
-        if (element is null || element.ActualWidth <= 0 || element.ActualHeight <= 0) return;
-        var radius = 15d;
-        if (element.Tag is string tag && double.TryParse(tag, out var parsed))
-            radius = parsed;
-        element.Clip = new RectangleGeometry(
-            new Rect(0, 0, element.ActualWidth, element.ActualHeight),
-            radius,
-            radius);
     }
 
     void OnNavigationStateChanged(object? sender, EventArgs e) => SyncChromeFromManager();
