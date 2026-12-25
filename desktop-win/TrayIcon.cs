@@ -131,12 +131,12 @@ internal sealed class TrayIcon : IDisposable
 
             var accents = new[]
             {
-                Color.FromArgb(0x2E, 0x30, 0x36),
-                Color.FromArgb(0x0B, 0x57, 0xD0),
-                Color.FromArgb(0x45, 0x2B, 0x00),
-                Color.FromArgb(0x38, 0x1E, 0x72),
-                Color.FromArgb(0x8C, 0x1D, 0x18),
-                Color.FromArgb(0x0A, 0x38, 0x18),
+                Color.FromArgb(0x64, 0x74, 0x8B),
+                Color.FromArgb(0x1A, 0x73, 0xE8),
+                Color.FromArgb(0xF5, 0x9E, 0x0B),
+                Color.FromArgb(0x8B, 0x5C, 0xF6),
+                Color.FromArgb(0xEF, 0x44, 0x44),
+                Color.FromArgb(0x10, 0xB9, 0x81),
             };
 
             for (var i = 0; i < accents.Length; i++)

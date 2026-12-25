@@ -210,8 +210,8 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                            CornerRadius="12" Padding="6,0">
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0"
+                            CornerRadius="8" Padding="6,0">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -225,33 +225,40 @@
     </Style>
 
     <Style x:Key="UiSideActionPrimary" TargetType="Button" BasedOn="{StaticResource UiSideAction}">
-        <Setter Property="Background" Value="{DynamicResource UiAccentSoft}" />
-        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentSoft}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource UiAccentSoft}" />
+        <Setter Property="Background" Value="{DynamicResource UiRowStartBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiRowStartFg}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource UiRowStartBg}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
     <Style x:Key="UiRowFilledButton" TargetType="Button">
-        <Setter Property="Background" Value="{DynamicResource UiAccent}" />
-        <Setter Property="Foreground" Value="{DynamicResource UiOnAccent}" />
+        <Setter Property="Background" Value="{DynamicResource UiRowStartBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiRowStartFg}" />
         <Setter Property="FontFamily" Value="{StaticResource UiFont}" />
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="Width" Value="40" />
-        <Setter Property="Height" Value="21" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Padding" Value="9,0" />
         <Setter Property="Margin" Value="3,0,0,0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Opacity" Value="0.9" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiRowStartHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiRowStartHover}" />
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{DynamicResource UiTextFaint}" />
                             <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -261,21 +268,85 @@
     </Style>
 
     <Style x:Key="UiRowOutlinedButton" TargetType="Button" BasedOn="{StaticResource UiRowFilledButton}">
-        <Setter Property="Background" Value="{DynamicResource UiTonal}" />
-        <Setter Property="Foreground" Value="{DynamicResource UiAccent}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource UiStroke}" />
+        <Setter Property="Background" Value="{DynamicResource UiRowRestartBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiRowRestartFg}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10">
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiTonal}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiRowRestartHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiRowRestartHover}" />
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{DynamicResource UiTextFaint}" />
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UiRowStopButton" TargetType="Button" BasedOn="{StaticResource UiRowFilledButton}">
+        <Setter Property="Background" Value="{DynamicResource UiRowStopBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiRowStopFg}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiRowStopHover}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiRowStopHover}" />
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{DynamicResource UiTextFaint}" />
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UiRowOpenButton" TargetType="Button" BasedOn="{StaticResource UiRowFilledButton}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource UiRowOpenFg}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            CornerRadius="6" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiRowOpenHoverBg}" />
+                            <Setter Property="Foreground" Value="{DynamicResource UiRowOpenHoverFg}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiRowOpenHoverBg}" />
+                            <Setter Property="Foreground" Value="{DynamicResource UiRowOpenHoverFg}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Background" Value="Transparent" />
+                            <Setter Property="Foreground" Value="{DynamicResource UiTextFaint}" />
                             <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>

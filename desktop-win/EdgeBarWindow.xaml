@@ -39,12 +39,16 @@
                                 Click="RailRow_Click" Padding="0" Margin="0,0,0,2" Height="32"
                                 Background="{Binding ChipBackground}"
                                 ToolTip="{Binding Title}">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding CountText}" FontSize="12" FontWeight="Bold"
-                                           Foreground="{Binding ChipForeground}" HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding ShortTitle}" FontSize="7.5"
-                                           Foreground="{Binding ChipForeground}" HorizontalAlignment="Center" />
-                            </StackPanel>
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Margin="1,6,0,6"
+                                        Background="{Binding AccentBrush}" />
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding CountText}" FontSize="12" FontWeight="Bold"
+                                               Foreground="{Binding ChipForeground}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding ShortTitle}" FontSize="7.5"
+                                               Foreground="{Binding ChipForeground}" HorizontalAlignment="Center" />
+                                </StackPanel>
+                            </DockPanel>
                         </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
