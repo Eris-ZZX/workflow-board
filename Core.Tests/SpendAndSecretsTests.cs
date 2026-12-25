@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using WorkflowBoard.Core;
 using WorkflowBoard.Core.Secrets;
 using WorkflowBoard.Core.Spend;
 
@@ -90,8 +91,7 @@ public class SpendAndSecretsTests
     [Fact]
     public void ParseKeyInfo_computes_remaining_and_percent()
     {
-        using var doc = JsonDocument.Parse("{\"key\":\"" + KeyA + "\",\"info\":{\"spend\":20.004,\"max_budget\":100}}");
-        var parsed = GatewayBalanceClient.ParseKeyInfo(doc.RootElement);
+        var parsed = GatewayBalanceClient.ParseKeyInfo(JsonTok.Parse("{\"key\":\"" + KeyA + "\",\"info\":{\"spend\":20.004,\"max_budget\":100}}"));
         Assert.Equal(20, parsed.Used);
         Assert.Equal(100, parsed.Limit);
         Assert.Equal(80, parsed.Remaining);

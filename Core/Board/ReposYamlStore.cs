@@ -92,19 +92,19 @@ public static class ReposYamlStore
         var entry = new DesiredRepo { Owner = owner, Repo = repo, Key = key };
         if (!string.IsNullOrWhiteSpace(item.Id))
         {
-            var id = item.Id.Trim();
+            var id = item.Id!.Trim();
             if (!Slug.IsMatch(id)) throw new BoardException($"{where}的 id 非法", 400);
             entry.Id = id;
         }
         if (!string.IsNullOrEmpty(item.Name))
         {
-            var name = item.Name.Trim();
+            var name = item.Name!.Trim();
             if (name.Length > MaxNameLen) throw new BoardException($"{where}的 name 过长", 400);
             if (name.Length > 0) entry.Name = name;
         }
         if (!string.IsNullOrEmpty(item.Path))
         {
-            var p = item.Path.Trim();
+            var p = item.Path!.Trim();
             if (p.Length > 0) entry.Path = p;
         }
         desired.Add(entry);
@@ -176,7 +176,7 @@ public static class ReposYamlStore
             ? InsertReposBlock(lines, block)
             : lines.GetRange(0, range.Value.Start).Concat(block).Concat(tail).Concat(after).ToList();
 
-        var normalized = string.Join('\n', SeparateTopLevelKeys(output));
+        var normalized = string.Join("\n", SeparateTopLevelKeys(output));
         normalized = Regex.Replace(normalized, @"\n{3,}", "\n\n");
         if (!normalized.EndsWith('\n')) normalized += "\n";
         return new MergeReposResult
@@ -211,11 +211,11 @@ public static class ReposYamlStore
     {
         var dir = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        var tmp = Path.Combine(dir ?? ".", $".{Path.GetFileName(filePath)}.{Environment.ProcessId}.{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.tmp");
+        var tmp = Path.Combine(dir ?? ".", $".{Path.GetFileName(filePath)}.{Compat.ProcessId}.{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}.tmp");
         File.WriteAllText(tmp, text);
         try
         {
-            File.Move(tmp, filePath, overwrite: true);
+            Compat.MoveOverwrite(tmp, filePath);
         }
         catch
         {
@@ -228,7 +228,7 @@ public static class ReposYamlStore
     {
         var s = value ?? "";
         var plain = s.Length > 0
-            && !char.IsWhiteSpace(s[0]) && !char.IsWhiteSpace(s[^1])
+            && !char.IsWhiteSpace(s[0]) && !char.IsWhiteSpace(s[s.Length - 1])
             && !Regex.IsMatch(s, @"[:#""'\[\]{}&*!|>%@`,\t]")
             && s[0] != '-' && s[0] != '?';
         if (plain) return s;
@@ -283,7 +283,7 @@ public static class ReposYamlStore
 
     static TrackedRepoEntry ParseEntry((List<string> Leading, List<string> Raw) entry)
     {
-        var doc = YamlParser.Parse("repos:\n" + string.Join('\n', entry.Raw) + "\n");
+        var doc = YamlParser.Parse("repos:\n" + string.Join("\n", entry.Raw) + "\n");
         var raw = doc.List("repos").FirstOrDefault() ?? new Dictionary<string, object?>();
         var owner = raw.TryGetValue("owner", out var o) ? Convert.ToString(o) ?? "" : "";
         var repo = raw.TryGetValue("repo", out var r) ? Convert.ToString(r) ?? "" : "";
@@ -326,9 +326,9 @@ public static class ReposYamlStore
             {
                 if (currentRaw != null)
                 {
-                    while (currentRaw.Count > 0 && IsBlankOrComment(currentRaw[^1]))
+                    while (currentRaw.Count > 0 && IsBlankOrComment(currentRaw[currentRaw.Count - 1]))
                     {
-                        pending.Insert(0, currentRaw[^1]);
+                        pending.Insert(0, currentRaw[currentRaw.Count - 1]);
                         currentRaw.RemoveAt(currentRaw.Count - 1);
                     }
                 }
@@ -355,9 +355,9 @@ public static class ReposYamlStore
         var tail = new List<string>();
         if (currentRaw != null)
         {
-            while (currentRaw.Count > 0 && IsBlankOrComment(currentRaw[^1]))
+            while (currentRaw.Count > 0 && IsBlankOrComment(currentRaw[currentRaw.Count - 1]))
             {
-                tail.Insert(0, currentRaw[^1]);
+                tail.Insert(0, currentRaw[currentRaw.Count - 1]);
                 currentRaw.RemoveAt(currentRaw.Count - 1);
             }
         }
@@ -382,7 +382,7 @@ public static class ReposYamlStore
             }
             output.Add(line);
         }
-        while (output.Count > 0 && output[^1].Trim().Length == 0) output.RemoveAt(output.Count - 1);
+        while (output.Count > 0 && output[output.Count - 1].Trim().Length == 0) output.RemoveAt(output.Count - 1);
         return output;
     }
 
@@ -392,7 +392,7 @@ public static class ReposYamlStore
         if (idx < 0)
         {
             var head = lines.ToList();
-            while (head.Count > 0 && head[^1].Trim().Length == 0) head.RemoveAt(head.Count - 1);
+            while (head.Count > 0 && head[head.Count - 1].Trim().Length == 0) head.RemoveAt(head.Count - 1);
             return head.Concat(new[] { "" }).Concat(block).Concat(new[] { "" }).ToList();
         }
         return lines.GetRange(0, idx).Concat(block).Concat(new[] { "" }).Concat(lines.GetRange(idx, lines.Count - idx)).ToList();

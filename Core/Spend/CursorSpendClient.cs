@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using WorkflowBoard.Core.Secrets;
 
@@ -180,10 +179,10 @@ public sealed class CursorSpendClient
         return BuildSnapshot(summary, period, hardLimit, daily.Payloads, window, source, complete);
     }
 
-    async Task<(SpendSummary? Summary, List<JsonElement> Payloads)> LoadDailySummariesAsync(
+    async Task<(SpendSummary? Summary, List<JsonTok> Payloads)> LoadDailySummariesAsync(
         string token, string origin, (long Start, long End) window, CancellationToken ct)
     {
-        var payloads = new List<JsonElement>();
+        var payloads = new List<JsonTok>();
         foreach (var groupBy in new[] { 1, 2, 3, 4 })
         {
             var payload = await TryPostAsync("/api/dashboard/get-daily-spend-by-category", new
@@ -201,7 +200,7 @@ public sealed class CursorSpendClient
     async Task<(SpendSummary Summary, bool Complete)?> LoadEventSummaryAsync(
         string token, string origin, (long Start, long End) window, CancellationToken ct)
     {
-        var all = new List<JsonElement>();
+        var all = new List<JsonTok>();
         var complete = true;
         var total = int.MaxValue;
         for (var page = 1; page <= EventsMaxPages && all.Count < total; page++)
@@ -229,7 +228,7 @@ public sealed class CursorSpendClient
         return (SummarizeEvents(all), complete);
     }
 
-    async Task<JsonElement> DashboardPostAsync(string path, object body, string token, string origin, CancellationToken ct)
+    async Task<JsonTok> DashboardPostAsync(string path, object body, string token, string origin, CancellationToken ct)
     {
         HttpResponseMessage res;
         try
@@ -240,7 +239,7 @@ public sealed class CursorSpendClient
             req.Headers.TryAddWithoutValidation("Referer", DashboardOrigin + "/dashboard?tab=usage");
             req.Headers.TryAddWithoutValidation("Cookie", "WorkosCursorSessionToken=" + token);
             req.Headers.TryAddWithoutValidation("User-Agent", "workflow-board/1.0");
-            req.Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json");
+            req.Content = new StringContent(JsonUtil.Serialize(body), Encoding.UTF8, "application/json");
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(20));
             res = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
@@ -260,26 +259,26 @@ public sealed class CursorSpendClient
                 throw new CursorSpendException("Cursor 会话已失效，请更新 CURSOR_SESSION_TOKEN", 401, "session_expired");
 
             var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            JsonElement? json = null;
+            JsonTok? json = null;
             if (!string.IsNullOrEmpty(text))
             {
-                try { json = JsonDocument.Parse(text).RootElement.Clone(); }
+                try { json = JsonTok.Parse(text).Clone(); }
                 catch { json = null; }
             }
-            var upstreamError = json is { ValueKind: JsonValueKind.Object } obj && obj.TryGetProperty("error", out var errEl)
+            var upstreamError = json is { ValueKind: JsonTokKind.Object } obj && obj.TryGetProperty("error", out var errEl)
                 ? errEl.GetString()
                 : null;
             if (res.StatusCode == HttpStatusCode.Unauthorized || upstreamError is "not_authenticated" or "unauthorized")
                 throw new CursorSpendException("Cursor 会话已失效，请更新 CURSOR_SESSION_TOKEN", 401, "session_expired");
             if (!res.IsSuccessStatusCode)
                 throw new CursorSpendException($"Cursor Dashboard 返回 HTTP {(int)res.StatusCode}", 502, "upstream_error");
-            if (json is null || json.Value.ValueKind != JsonValueKind.Object)
+            if (json is null || json.Value.ValueKind != JsonTokKind.Object)
                 throw new CursorSpendException("Cursor Dashboard 响应无法解析", 502, "upstream_error");
             return json.Value;
         }
     }
 
-    async Task<JsonElement?> TryPostAsync(string path, object body, string token, string origin, CancellationToken ct)
+    async Task<JsonTok?> TryPostAsync(string path, object body, string token, string origin, CancellationToken ct)
     {
         try { return await DashboardPostAsync(path, body, token, origin, ct).ConfigureAwait(false); }
         catch (CursorSpendException ex) when (ex.Code == "session_expired") { throw; }
@@ -302,7 +301,7 @@ public sealed class CursorSpendClient
     }
 
     public static CursorSpendSnapshot BuildSnapshot(
-        SpendSummary summary, JsonElement period, JsonElement? hardLimit, List<JsonElement> dailyPayloads,
+        SpendSummary summary, JsonTok period, JsonTok? hardLimit, List<JsonTok> dailyPayloads,
         (long Start, long End) window, string source, bool complete)
     {
         var grok = DollarsFromCents(summary.GrokCents);
@@ -331,18 +330,18 @@ public sealed class CursorSpendClient
         };
     }
 
-    public static double? ExtractSpendLimit(JsonElement period, JsonElement? hardLimit, IEnumerable<JsonElement> dailyPayloads)
+    public static double? ExtractSpendLimit(JsonTok period, JsonTok? hardLimit, IEnumerable<JsonTok> dailyPayloads)
     {
         foreach (var payload in dailyPayloads)
         {
             var cents = FirstNumber(payload, "effectiveLimitCents", "effective_limit_cents");
             if (cents != null) return DollarsFromCents(cents.Value);
         }
-        if (period.ValueKind == JsonValueKind.Object)
+        if (period.ValueKind == JsonTokKind.Object)
         {
             var slu = period.TryGetProperty("spendLimitUsage", out var a) ? a
                 : period.TryGetProperty("spend_limit_usage", out var b) ? b : default;
-            if (slu.ValueKind == JsonValueKind.Object)
+            if (slu.ValueKind == JsonTokKind.Object)
             {
                 var individual = FirstNumber(slu, "individualLimit", "individual_limit");
                 if (individual != null) return DollarsFromCents(individual.Value);
@@ -350,9 +349,9 @@ public sealed class CursorSpendClient
                 if (pooled != null) return DollarsFromCents(pooled.Value);
             }
         }
-        if (hardLimit is { ValueKind: JsonValueKind.Object } hl)
+        if (hardLimit is { ValueKind: JsonTokKind.Object } hl)
         {
-            if (hl.TryGetProperty("noUsageBasedAllowed", out var no) && no.ValueKind == JsonValueKind.True
+            if (hl.TryGetProperty("noUsageBasedAllowed", out var no) && no.ValueKind == JsonTokKind.True
                 && FirstNumber(hl, "hardLimit", "hard_limit", "hardLimitDollars") is null)
                 return 0;
             var dollars = FirstNumber(hl, "hardLimit", "hard_limit", "hardLimitDollars", "hard_limit_dollars");
@@ -361,30 +360,30 @@ public sealed class CursorSpendClient
         return null;
     }
 
-    public static (long Start, long End) ResolvePeriodWindow(JsonElement period, JsonElement? billingCycle, DateTimeOffset now)
+    public static (long Start, long End) ResolvePeriodWindow(JsonTok period, JsonTok? billingCycle, DateTimeOffset now)
     {
         return PeriodWindowFromBillingCycle(billingCycle)
             ?? PeriodWindowFromUsage(period)
             ?? (now.AddDays(-30).ToUnixTimeMilliseconds(), now.ToUnixTimeMilliseconds());
     }
 
-    static (long Start, long End)? PeriodWindowFromBillingCycle(JsonElement? cycle)
+    static (long Start, long End)? PeriodWindowFromBillingCycle(JsonTok? cycle)
     {
-        if (cycle is not { ValueKind: JsonValueKind.Object } c) return null;
+        if (cycle is not { ValueKind: JsonTokKind.Object } c) return null;
         return WindowFromFields(
             FirstPresent(c, "startDateEpochMillis", "start_date_epoch_millis", "startDate", "start"),
             FirstPresent(c, "endDateEpochMillis", "end_date_epoch_millis", "endDate", "end"));
     }
 
-    static (long Start, long End)? PeriodWindowFromUsage(JsonElement period)
+    static (long Start, long End)? PeriodWindowFromUsage(JsonTok period)
     {
-        if (period.ValueKind != JsonValueKind.Object) return null;
+        if (period.ValueKind != JsonTokKind.Object) return null;
         return WindowFromFields(
             FirstPresent(period, "billingCycleStart", "billing_cycle_start"),
             FirstPresent(period, "billingCycleEnd", "billing_cycle_end"));
     }
 
-    static (long Start, long End)? WindowFromFields(JsonElement? startRaw, JsonElement? endRaw)
+    static (long Start, long End)? WindowFromFields(JsonTok? startRaw, JsonTok? endRaw)
     {
         var start = ToMs(startRaw);
         var end = ToMs(endRaw);
@@ -392,13 +391,13 @@ public sealed class CursorSpendClient
         return null;
     }
 
-    public static SpendSummary SummarizeDailyPayload(JsonElement payload, (long Start, long End)? window)
+    public static SpendSummary SummarizeDailyPayload(JsonTok payload, (long Start, long End)? window)
     {
         var summary = new SpendSummary();
-        if (payload.ValueKind != JsonValueKind.Object) return summary;
+        if (payload.ValueKind != JsonTokKind.Object) return summary;
         if (!payload.TryGetProperty("dailySpend", out var rows) && !payload.TryGetProperty("daily_spend", out rows))
             return summary;
-        if (rows.ValueKind != JsonValueKind.Array) return summary;
+        if (rows.ValueKind != JsonTokKind.Array) return summary;
         foreach (var row in rows.EnumerateArray())
         {
             if (!RowInPeriod(row, window)) continue;
@@ -419,7 +418,7 @@ public sealed class CursorSpendClient
         return summary;
     }
 
-    public static SpendSummary? ChooseDailySummary(IEnumerable<JsonElement> payloads, (long Start, long End) window)
+    public static SpendSummary? ChooseDailySummary(IEnumerable<JsonTok> payloads, (long Start, long End) window)
     {
         var parsed = payloads.Select(p => SummarizeDailyPayload(p, window)).Where(s => s.Rows > 0).ToList();
         var product = parsed.Where(s => s.ProductRows > 0).ToList();
@@ -446,7 +445,7 @@ public sealed class CursorSpendClient
         return "other";
     }
 
-    public static SpendSummary SummarizeEvents(IEnumerable<JsonElement> events)
+    public static SpendSummary SummarizeEvents(IEnumerable<JsonTok> events)
     {
         var summary = new SpendSummary();
         foreach (var ev in events)
@@ -461,33 +460,33 @@ public sealed class CursorSpendClient
         return summary;
     }
 
-    static double EventCents(JsonElement ev)
+    static double EventCents(JsonTok ev)
     {
         var kind = FirstPresent(ev, "kind", "type");
         var kindText = kind?.ToString() ?? "";
         if (double.TryParse(kindText, out var kindNum) && kindNum is 5 or 6 or 10) return 0;
         if (Regex.IsMatch(kindText, "ERRORED|ABORTED|FREE_CREDIT|NO_CHARGE", RegexOptions.IgnoreCase)) return 0;
-        if (ev.TryGetProperty("isChargeable", out var ic) && ic.ValueKind == JsonValueKind.False) return 0;
-        if (ev.TryGetProperty("is_chargeable", out var ic2) && ic2.ValueKind == JsonValueKind.False) return 0;
+        if (ev.TryGetProperty("isChargeable", out var ic) && ic.ValueKind == JsonTokKind.False) return 0;
+        if (ev.TryGetProperty("is_chargeable", out var ic2) && ic2.ValueKind == JsonTokKind.False) return 0;
         var charged = FirstNumber(ev, "chargedCents", "charged_cents");
         if (charged is > 0) return charged.Value;
-        JsonElement usage = default;
+        JsonTok usage = default;
         if (ev.TryGetProperty("tokenUsage", out var tu)) usage = tu;
         else if (ev.TryGetProperty("token_usage", out var tu2)) usage = tu2;
-        var token = usage.ValueKind == JsonValueKind.Object ? FirstNumber(usage, "totalCents", "total_cents") ?? 0 : 0;
+        var token = usage.ValueKind == JsonTokKind.Object ? FirstNumber(usage, "totalCents", "total_cents") ?? 0 : 0;
         var fee = FirstNumber(ev, "cursorTokenFee", "cursor_token_fee") ?? 0;
         if (token > 0 || fee > 0) return token + fee;
         return 0;
     }
 
-    static bool IsCloudAgentEvent(JsonElement ev)
+    static bool IsCloudAgentEvent(JsonTok ev)
     {
         if (ev.TryGetProperty("cloudAgentId", out _) || ev.TryGetProperty("cloud_agent_id", out _)) return true;
         var surface = (FirstString(ev, "product", "clientType", "client_type", "surface", "service") ?? "").ToLowerInvariant();
         return Regex.IsMatch(surface, @"cloud[\s_-]?agent|background[\s_-]?agent|云端智能体");
     }
 
-    static bool IsGrokBotEvent(JsonElement ev)
+    static bool IsGrokBotEvent(JsonTok ev)
     {
         if (IsCloudAgentEvent(ev)) return false;
         var model = FirstString(ev, "model", "modelIntent", "model_intent") ?? "";
@@ -498,17 +497,17 @@ public sealed class CursorSpendClient
         return Regex.IsMatch(surface, @"grok[\s_-]?bot|\bsand\b|机器人");
     }
 
-    static List<JsonElement> EventRows(JsonElement payload)
+    static List<JsonTok> EventRows(JsonTok payload)
     {
         foreach (var key in new[] { "usageEventsDisplay", "usage_events_display", "usageEvents", "usage_events" })
         {
-            if (payload.TryGetProperty(key, out var rows) && rows.ValueKind == JsonValueKind.Array)
+            if (payload.TryGetProperty(key, out var rows) && rows.ValueKind == JsonTokKind.Array)
                 return rows.EnumerateArray().Select(e => e.Clone()).ToList();
         }
-        return new List<JsonElement>();
+        return new List<JsonTok>();
     }
 
-    static bool RowInPeriod(JsonElement row, (long Start, long End)? window)
+    static bool RowInPeriod(JsonTok row, (long Start, long End)? window)
     {
         var ms = ToMs(FirstPresent(row, "day", "date", "timestamp"));
         if (ms is null) return true;
@@ -518,7 +517,7 @@ public sealed class CursorSpendClient
         return true;
     }
 
-    static double RowCents(JsonElement row) =>
+    static double RowCents(JsonTok row) =>
         FirstNumber(row, "spendCents", "spend_cents", "costCents", "cost_cents", "totalCostCents", "total_cost_cents") ?? 0;
 
     public static double DollarsFromCents(double cents) => Math.Round(cents) / 100.0;
@@ -544,7 +543,7 @@ public sealed class CursorSpendClient
     }
 
     static string TokenKey(string token) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant()[..16];
+        Compat.ToHexString(Compat.HashData(Encoding.UTF8.GetBytes(token))).ToLowerInvariant().Substring(0, 16);
 
     static int CacheTtlMs()
     {
@@ -556,48 +555,48 @@ public sealed class CursorSpendClient
     static string DashboardOriginEnv() =>
         (Environment.GetEnvironmentVariable("CURSOR_DASHBOARD_ORIGIN") ?? DashboardOrigin).TrimEnd('/');
 
-    static double? FirstNumber(JsonElement obj, params string[] keys)
+    static double? FirstNumber(JsonTok obj, params string[] keys)
     {
-        if (obj.ValueKind != JsonValueKind.Object) return null;
+        if (obj.ValueKind != JsonTokKind.Object) return null;
         foreach (var key in keys)
         {
             if (!obj.TryGetProperty(key, out var raw)) continue;
-            if (raw.ValueKind == JsonValueKind.Number && raw.TryGetDouble(out var n)) return n;
-            if (raw.ValueKind == JsonValueKind.String && double.TryParse(raw.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var s))
+            if (raw.ValueKind == JsonTokKind.Number && raw.TryGetDouble(out var n)) return n;
+            if (raw.ValueKind == JsonTokKind.String && double.TryParse(raw.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var s))
                 return s;
         }
         return null;
     }
 
-    static string? FirstString(JsonElement obj, params string[] keys)
+    static string? FirstString(JsonTok obj, params string[] keys)
     {
-        if (obj.ValueKind != JsonValueKind.Object) return null;
+        if (obj.ValueKind != JsonTokKind.Object) return null;
         foreach (var key in keys)
         {
-            if (obj.TryGetProperty(key, out var raw) && raw.ValueKind == JsonValueKind.String)
+            if (obj.TryGetProperty(key, out var raw) && raw.ValueKind == JsonTokKind.String)
                 return raw.GetString();
         }
         return null;
     }
 
-    static JsonElement? FirstPresent(JsonElement obj, params string[] keys)
+    static JsonTok? FirstPresent(JsonTok obj, params string[] keys)
     {
-        if (obj.ValueKind != JsonValueKind.Object) return null;
+        if (obj.ValueKind != JsonTokKind.Object) return null;
         foreach (var key in keys)
         {
-            if (obj.TryGetProperty(key, out var raw) && raw.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined)
+            if (obj.TryGetProperty(key, out var raw) && raw.ValueKind is not JsonTokKind.Null and not JsonTokKind.Undefined)
                 return raw;
         }
         return null;
     }
 
-    static long? ToMs(JsonElement? value)
+    static long? ToMs(JsonTok? value)
     {
         if (value is null) return null;
         var v = value.Value;
-        if (v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n))
+        if (v.ValueKind == JsonTokKind.Number && v.TryGetDouble(out var n))
             return (long)(n < 1e12 ? n * 1000 : n);
-        if (v.ValueKind != JsonValueKind.String) return null;
+        if (v.ValueKind != JsonTokKind.String) return null;
         var text = (v.GetString() ?? "").Trim();
         if (text.Length == 0) return null;
         if (Regex.IsMatch(text, @"^\d+$") && long.TryParse(text, out var parsed))

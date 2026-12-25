@@ -71,8 +71,8 @@ public sealed class AppHost : IDisposable
             if (line.Length == 0 || line.StartsWith('#')) continue;
             var eq = line.IndexOf('=');
             if (eq <= 0) continue;
-            var key = line[..eq].Trim();
-            var value = line[(eq + 1)..].Trim().Trim('"');
+            var key = line.Substring(0, eq).Trim();
+            var value = line.Substring(eq + 1).Trim().Trim('"');
             if (key.Length == 0) continue;
             if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
                 Environment.SetEnvironmentVariable(key, value);

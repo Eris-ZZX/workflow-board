@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace WorkflowBoard.Core.Secrets;
 
 public static class SecretScrubber
@@ -9,7 +7,7 @@ public static class SecretScrubber
         var list = secrets.Where(s => !string.IsNullOrEmpty(s) && s!.Length >= 4).Select(s => s!).Distinct().ToList();
         if (list.Count == 0) return value;
         string text;
-        try { text = JsonSerializer.Serialize(value); }
+        try { text = JsonUtil.Serialize(value); }
         catch { return value; }
 
         var hit = false;
@@ -24,7 +22,7 @@ public static class SecretScrubber
             }
         }
         if (!hit) return value;
-        try { return JsonSerializer.Deserialize<T>(text)!; }
+        try { return JsonUtil.Deserialize<T>(text)!; }
         catch { return value; }
     }
 
@@ -45,7 +43,7 @@ public static class SecretScrubber
         if (string.IsNullOrEmpty(text)) return false;
         foreach (var secret in secrets.Where(x => !string.IsNullOrEmpty(x) && x!.Length >= 4).Select(x => x!))
         {
-            if (text.Contains(secret, StringComparison.Ordinal)) return true;
+            if (text!.Contains(secret, StringComparison.Ordinal)) return true;
             var encoded = Uri.EscapeDataString(secret);
             if (encoded != secret && text.Contains(encoded, StringComparison.Ordinal)) return true;
         }

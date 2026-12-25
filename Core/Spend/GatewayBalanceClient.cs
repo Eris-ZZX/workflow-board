@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 using WorkflowBoard.Core.Secrets;
 
 namespace WorkflowBoard.Core.Spend;
@@ -190,15 +189,15 @@ public sealed class GatewayBalanceClient
             string text;
             try { text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false); }
             catch { return Fail(entry, "网关余额不可用", "upstream_error"); }
-            JsonElement? json = null;
+            JsonTok? json = null;
             if (!string.IsNullOrEmpty(text))
             {
-                try { json = JsonDocument.Parse(text).RootElement.Clone(); }
+                try { json = JsonTok.Parse(text).Clone(); }
                 catch { json = null; }
             }
             if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
                 return Fail(entry, "网关密钥无效", "invalid_key");
-            if (!res.IsSuccessStatusCode || json is null || json.Value.ValueKind != JsonValueKind.Object)
+            if (!res.IsSuccessStatusCode || json is null || json.Value.ValueKind != JsonTokKind.Object)
                 return Fail(entry, "网关余额不可用", "upstream_error");
             var parsed = ParseKeyInfo(json.Value);
             return new GatewayBalanceItem
@@ -228,10 +227,10 @@ public sealed class GatewayBalanceClient
         return await _http.SendAsync(req, cts.Token).ConfigureAwait(false);
     }
 
-    public static (double? Used, double? Limit, double? Remaining, double? Percent) ParseKeyInfo(JsonElement payload)
+    public static (double? Used, double? Limit, double? Remaining, double? Percent) ParseKeyInfo(JsonTok payload)
     {
-        var root = payload.ValueKind == JsonValueKind.Object ? payload : default;
-        var info = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("info", out var i) && i.ValueKind == JsonValueKind.Object
+        var root = payload.ValueKind == JsonTokKind.Object ? payload : default;
+        var info = root.ValueKind == JsonTokKind.Object && root.TryGetProperty("info", out var i) && i.ValueKind == JsonTokKind.Object
             ? i : root;
         var usedRaw = FirstNumber(info, "spend", "used", "total_spend", "totalSpend");
         var limitRaw = FirstNumber(info, "max_budget", "maxBudget", "limit");
@@ -269,8 +268,8 @@ public sealed class GatewayBalanceClient
 
     static string Fingerprint(List<SecretGatewayKey> keys)
     {
-        var raw = string.Join('\n', keys.Select(k => $"{k.Id}\0{k.Key}"));
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
+        var raw = string.Join("\n", keys.Select(k => $"{k.Id}\0{k.Key}"));
+        return Compat.ToHexString(Compat.HashData(Encoding.UTF8.GetBytes(raw)));
     }
 
     static double RoundMoney(double n) => Math.Round(n * 100) / 100;
@@ -287,14 +286,14 @@ public sealed class GatewayBalanceClient
          ?? Environment.GetEnvironmentVariable("GATEWAY_ORIGIN")
          ?? DefaultOrigin).TrimEnd('/');
 
-    static double? FirstNumber(JsonElement obj, params string[] keys)
+    static double? FirstNumber(JsonTok obj, params string[] keys)
     {
-        if (obj.ValueKind != JsonValueKind.Object) return null;
+        if (obj.ValueKind != JsonTokKind.Object) return null;
         foreach (var key in keys)
         {
             if (!obj.TryGetProperty(key, out var raw)) continue;
-            if (raw.ValueKind == JsonValueKind.Number && raw.TryGetDouble(out var n)) return n;
-            if (raw.ValueKind == JsonValueKind.String && double.TryParse(raw.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var s))
+            if (raw.ValueKind == JsonTokKind.Number && raw.TryGetDouble(out var n)) return n;
+            if (raw.ValueKind == JsonTokKind.String && double.TryParse(raw.GetString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var s))
                 return s;
         }
         return null;

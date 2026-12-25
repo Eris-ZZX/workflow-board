@@ -123,7 +123,7 @@ public static class IssueMarkdownParser
                     buf.Add(Quote.Match(lines[i]).Groups[1].Value);
                     i++;
                 }
-                var joined = string.Join('\n', buf).Trim();
+                var joined = string.Join("\n", buf).Trim();
                 blocks.Add(new MdBlock
                 {
                     Kind = MdBlockKind.Quote,
@@ -182,7 +182,7 @@ public static class IssueMarkdownParser
                 para.Add(lines[i].Trim());
                 i++;
             }
-            var paragraph = string.Join(' ', para);
+            var paragraph = string.Join(" ", para);
             blocks.Add(new MdBlock
             {
                 Kind = MdBlockKind.Paragraph,
@@ -203,29 +203,29 @@ public static class IssueMarkdownParser
         foreach (Match match in Inline.Matches(source))
         {
             if (match.Index > last)
-                inlines.Add(new MdInline { Kind = MdInlineKind.Text, Text = source[last..match.Index] });
+                inlines.Add(new MdInline { Kind = MdInlineKind.Text, Text = source.Substring(last, match.Index - last) });
             inlines.Add(ParseInlineToken(match.Value));
             last = match.Index + match.Length;
         }
         if (last < source.Length)
-            inlines.Add(new MdInline { Kind = MdInlineKind.Text, Text = source[last..] });
+            inlines.Add(new MdInline { Kind = MdInlineKind.Text, Text = source.Substring(last) });
         return inlines;
     }
 
     static MdInline ParseInlineToken(string token)
     {
         if (token.StartsWith("**", StringComparison.Ordinal) && token.EndsWith("**", StringComparison.Ordinal) && token.Length >= 4)
-            return new MdInline { Kind = MdInlineKind.Bold, Text = token[2..^2] };
+            return new MdInline { Kind = MdInlineKind.Bold, Text = token.Substring(2, token.Length - 4) };
         if (token.StartsWith('`') && token.EndsWith('`') && token.Length >= 2)
-            return new MdInline { Kind = MdInlineKind.Code, Text = token[1..^1] };
+            return new MdInline { Kind = MdInlineKind.Code, Text = token.Substring(1, token.Length - 2) };
         if (token.StartsWith('[') && token.Contains("](", StringComparison.Ordinal) && token.EndsWith(')'))
         {
             var split = token.IndexOf("](", StringComparison.Ordinal);
             return new MdInline
             {
                 Kind = MdInlineKind.Link,
-                Text = token[1..split],
-                Url = token[(split + 2)..^1],
+                Text = token.Substring(1, split - 1),
+                Url = token.Substring(split + 2, token.Length - (split + 2) - 1),
             };
         }
         if (token.StartsWith("http://", StringComparison.OrdinalIgnoreCase)

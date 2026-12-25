@@ -18,7 +18,7 @@ public static class BoardAggregator
             Title = (issue.Title ?? "").Trim(),
             Url = string.IsNullOrEmpty(issue.HtmlUrl)
                 ? $"https://github.com/{repoCfg.Owner}/{repoCfg.Repo}/issues/{issue.Number}"
-                : issue.HtmlUrl,
+                : issue.HtmlUrl!,
             State = NormalizeState(issue.State),
             Labels = labels,
             Wf = wf,
@@ -97,7 +97,7 @@ public static class BoardAggregator
             }
             else
             {
-                if (!string.IsNullOrEmpty(issue.Wf) && colByLabel.TryGetValue(issue.Wf, out var byWf))
+                if (!string.IsNullOrEmpty(issue.Wf) && colByLabel.TryGetValue(issue.Wf!, out var byWf))
                     target = byWf;
                 target ??= columns.FirstOrDefault(c => !string.IsNullOrEmpty(c.Label) && issue.Labels.Contains(c.Label));
             }

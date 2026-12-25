@@ -150,7 +150,8 @@ public sealed class ServiceWebViewManager : IDisposable
 
     public void DisposeService(string serviceId)
     {
-        if (!_pages.Remove(serviceId, out var page)) return;
+        if (!_pages.TryGetValue(serviceId, out var page)) return;
+        _pages.Remove(serviceId);
         if (string.Equals(ActiveServiceId, serviceId, StringComparison.OrdinalIgnoreCase))
             ActiveServiceId = null;
         Unwire(page);

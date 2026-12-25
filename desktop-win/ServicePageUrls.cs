@@ -39,12 +39,12 @@ public static class ServicePageUrls
         if (!string.IsNullOrWhiteSpace(previousServiceId)
             && string.Equals(previousServiceId, serviceId, StringComparison.OrdinalIgnoreCase)
             && !string.IsNullOrWhiteSpace(previousCurrentUrl))
-            return previousCurrentUrl;
+            return previousCurrentUrl!;
         return initialUrl;
     }
 
     public static string? ResetUrl(string? initialUrl) =>
-        string.IsNullOrWhiteSpace(initialUrl) ? null : initialUrl.Trim();
+        string.IsNullOrWhiteSpace(initialUrl) ? null : initialUrl!.Trim();
 
     public static bool IsHttpUrl(string? url) =>
         TryCreateUri(url, out var uri) && IsHttpScheme(uri);
@@ -81,7 +81,7 @@ public static class ServicePageUrls
     {
         uri = null!;
         if (string.IsNullOrWhiteSpace(url)) return false;
-        return Uri.TryCreate(url.Trim(), UriKind.Absolute, out uri!);
+        return Uri.TryCreate(url!.Trim(), UriKind.Absolute, out uri!);
     }
 
     static bool IsHttpScheme(Uri uri) =>

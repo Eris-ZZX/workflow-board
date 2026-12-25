@@ -1,6 +1,4 @@
-using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
 
 namespace WorkflowBoard.Core.Secrets;
 
@@ -16,7 +14,7 @@ public sealed class SecretStore
     const int MaxBlobChars = 256 * 1024;
     const int UnprotectAttempts = 3;
 
-    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    static readonly Newtonsoft.Json.JsonSerializerSettings Json = JsonUtil.Web;
 
     readonly ISecretProtector _protector;
     readonly Func<string> _path;
@@ -50,7 +48,7 @@ public sealed class SecretStore
         var baseDir = Environment.GetEnvironmentVariable("LOCALAPPDATA");
         if (string.IsNullOrEmpty(baseDir))
         {
-            baseDir = OperatingSystem.IsWindows()
+            baseDir = Compat.IsWindows()
                 ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Local")
                 : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
         }
@@ -126,7 +124,7 @@ public sealed class SecretStore
     {
         var file = _path();
         var normalized = Normalize(secrets, "file");
-        var inner = JsonSerializer.SerializeToUtf8Bytes(new
+        var inner = JsonUtil.SerializeToUtf8Bytes(new
         {
             cursorSessionToken = normalized.CursorSessionToken,
             gatewayKeys = normalized.GatewayKeys,
@@ -148,23 +146,23 @@ public sealed class SecretStore
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(inner);
+            Compat.ZeroMemory(inner);
         }
 
         string wrapper;
         try
         {
-            wrapper = JsonSerializer.Serialize(new { v = 1, alg = usePlain ? AlgPlain : AlgDpapi, blob = Convert.ToBase64String(protectedBytes) }, Json);
+            wrapper = JsonUtil.Serialize(new { v = 1, alg = usePlain ? AlgPlain : AlgDpapi, blob = Convert.ToBase64String(protectedBytes) }, Json);
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(protectedBytes);
+            Compat.ZeroMemory(protectedBytes);
         }
         var dir = Path.GetDirectoryName(file);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var tmp = file + ".tmp";
-        await File.WriteAllTextAsync(tmp, wrapper, ct).ConfigureAwait(false);
-        File.Move(tmp, file, overwrite: true);
+        await Compat.WriteAllTextAsync(tmp, wrapper, ct).ConfigureAwait(false);
+        Compat.MoveOverwrite(tmp, file);
         ClearCache();
     }
 
@@ -196,60 +194,56 @@ public sealed class SecretStore
     async Task<SecretPayload> ReadSecretsFileAsync(string file, CancellationToken ct)
     {
         string text;
-        try { text = await File.ReadAllTextAsync(file, ct).ConfigureAwait(false); }
+        try { text = await Compat.ReadAllTextAsync(file, ct).ConfigureAwait(false); }
         catch { throw new SecretStoreException("本机密钥无法读取"); }
         if (text.Length > MaxBlobChars) throw new SecretStoreException("本机密钥无法读取");
 
-        JsonDocument doc;
-        try { doc = JsonDocument.Parse(text); }
+        JsonTok root;
+        try { root = JsonTok.Parse(text); }
         catch { throw new SecretStoreException("本机密钥无法读取"); }
 
-        using (doc)
+        var alg = root.TryGetProperty("alg", out var algEl) ? algEl.GetString() : null;
+        var blobText = root.TryGetProperty("blob", out var blobEl) && blobEl.ValueKind == JsonTokKind.String
+            ? blobEl.GetString() ?? ""
+            : "";
+        if (string.IsNullOrEmpty(blobText) || blobText.Length > MaxBlobChars)
+            throw new SecretStoreException("本机密钥无法读取");
+
+        byte[] plain;
+        if (alg == AlgDpapi)
         {
-            var root = doc.RootElement;
-            var alg = root.TryGetProperty("alg", out var algEl) ? algEl.GetString() : null;
-            var blobText = root.TryGetProperty("blob", out var blobEl) && blobEl.ValueKind == JsonValueKind.String
-                ? blobEl.GetString() ?? ""
-                : "";
-            if (string.IsNullOrEmpty(blobText) || blobText.Length > MaxBlobChars)
-                throw new SecretStoreException("本机密钥无法读取");
-
-            byte[] plain;
-            if (alg == AlgDpapi)
-            {
-                byte[] protectedBytes;
-                try { protectedBytes = Convert.FromBase64String(blobText); }
-                catch { throw new SecretStoreException("本机密钥无法读取"); }
-                plain = await UnprotectWithRetryAsync(protectedBytes, ct).ConfigureAwait(false);
-            }
-            else if (alg == AlgPlain && _allowPlain())
-            {
-                try { plain = Convert.FromBase64String(blobText); }
-                catch { throw new SecretStoreException("本机密钥无法读取"); }
-            }
-            else
-            {
-                throw new SecretStoreException("本机密钥无法读取", alg == AlgPlain ? "plain_rejected" : "secrets_unreadable");
-            }
-
-            try
-            {
-                var json = JsonSerializer.Deserialize<StoredPayload>(plain, Json) ?? new StoredPayload();
-                return Normalize(new SecretPayload
-                {
-                    CursorSessionToken = json.CursorSessionToken ?? json.CursorSessionTokenSnake ?? "",
-                    GatewayKeys = json.GatewayKeys ?? json.GatewayKeysSnake ?? new List<SecretGatewayKey>(),
-                }, "file");
-            }
-            catch (SecretStoreException) { throw; }
+            byte[] protectedBytes;
+            try { protectedBytes = Convert.FromBase64String(blobText); }
             catch { throw new SecretStoreException("本机密钥无法读取"); }
-            finally { CryptographicOperations.ZeroMemory(plain); }
+            plain = await UnprotectWithRetryAsync(protectedBytes, ct).ConfigureAwait(false);
         }
+        else if (alg == AlgPlain && _allowPlain())
+        {
+            try { plain = Convert.FromBase64String(blobText); }
+            catch { throw new SecretStoreException("本机密钥无法读取"); }
+        }
+        else
+        {
+            throw new SecretStoreException("本机密钥无法读取", alg == AlgPlain ? "plain_rejected" : "secrets_unreadable");
+        }
+
+        try
+        {
+            var json = JsonUtil.DeserializeUtf8<StoredPayload>(plain, Json) ?? new StoredPayload();
+            return Normalize(new SecretPayload
+            {
+                CursorSessionToken = json.CursorSessionToken ?? json.CursorSessionTokenSnake ?? "",
+                GatewayKeys = json.GatewayKeys ?? json.GatewayKeysSnake ?? new List<SecretGatewayKey>(),
+            }, "file");
+        }
+        catch (SecretStoreException) { throw; }
+        catch { throw new SecretStoreException("本机密钥无法读取"); }
+        finally { Compat.ZeroMemory(plain); }
     }
 
     async Task<byte[]> UnprotectWithRetryAsync(byte[] protectedBytes, CancellationToken ct)
     {
-        var cacheKey = Convert.ToHexString(SHA256.HashData(protectedBytes));
+        var cacheKey = Compat.ToHexString(Compat.HashData(protectedBytes));
         Task<byte[]> task;
         lock (_gate)
         {
@@ -329,8 +323,8 @@ public sealed class SecretStore
             if (piece.Length == 0) continue;
             var eq = piece.IndexOf('=');
             if (eq <= 0) continue;
-            var name = piece[..eq].Trim();
-            var key = piece[(eq + 1)..].Trim();
+            var name = piece.Substring(0, eq).Trim();
+            var key = piece.Substring(eq + 1).Trim();
             if (name.Length == 0 || key.Length == 0 || key.Contains('\r') || key.Contains('\n')) continue;
             keys.Add(new SecretGatewayKey { Id = StableId(name, key), Name = name, Key = key });
         }
@@ -339,8 +333,8 @@ public sealed class SecretStore
 
     public static string StableId(string name, string key)
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{name}\0{key}"));
-        return "k" + Convert.ToHexString(hash).ToLowerInvariant()[..12];
+        var hash = Compat.HashData(Encoding.UTF8.GetBytes($"{name}\0{key}"));
+        return "k" + Compat.ToHexString(hash).ToLowerInvariant().Substring(0, 12);
     }
 
     static SecretPayload Normalize(SecretPayload obj, string source)
@@ -371,7 +365,7 @@ public sealed class SecretStore
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
         if (!string.IsNullOrEmpty(_envFile) && File.Exists(_envFile))
         {
-            foreach (var kv in ReadEnvFile(_envFile))
+            foreach (var kv in ReadEnvFile(_envFile!))
                 map[kv.Key] = kv.Value;
         }
         foreach (var kv in _env())
@@ -386,13 +380,13 @@ public sealed class SecretStore
         {
             var line = raw.Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
-            if (line.StartsWith("export ", StringComparison.Ordinal)) line = line[7..].Trim();
+            if (line.StartsWith("export ", StringComparison.Ordinal)) line = line.Substring(7).Trim();
             var eq = line.IndexOf('=');
             if (eq <= 0) continue;
-            var key = line[..eq].Trim();
-            var value = line[(eq + 1)..].Trim();
-            if (value.Length >= 2 && value[0] == '"' && value[^1] == '"')
-                value = value[1..^1];
+            var key = line.Substring(0, eq).Trim();
+            var value = line.Substring(eq + 1).Trim();
+            if (value.Length >= 2 && value[0] == '"' && value[value.Length - 1] == '"')
+                value = value.Substring(1, value.Length - 2);
             map[key] = value;
         }
         return map;

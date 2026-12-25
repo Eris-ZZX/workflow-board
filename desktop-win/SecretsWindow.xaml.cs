@@ -150,7 +150,7 @@ public partial class SecretsWindow : Window
                 return;
             }
             if (name.Length == 0) name = "网关" + (++auto);
-            if (name.Length > 40) name = name[..40];
+            if (name.Length > 40) name = name.Substring(0, 40);
             keys.Add(new SecretGatewayKey
             {
                 Id = string.IsNullOrWhiteSpace(draft.Id) ? Guid.NewGuid().ToString("n") : draft.Id,

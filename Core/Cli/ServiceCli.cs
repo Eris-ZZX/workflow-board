@@ -93,7 +93,7 @@ public static class ServiceCli
                 .Append(Pad(pid, 7)).Append(' ')
                 .Append(status);
             if (!string.IsNullOrEmpty(info?.FailReason))
-                sb.Append("  ").Append(info.FailReason);
+                sb.Append("  ").Append(info!.FailReason);
             sb.AppendLine();
         }
         if (defs.Count == 0)
@@ -180,7 +180,7 @@ public static class ServiceCli
     static string Pad(string value, int width)
     {
         var s = value ?? "";
-        if (s.Length > width) return s[..width];
+        if (s.Length > width) return s.Substring(0, width);
         return s.PadRight(width);
     }
 

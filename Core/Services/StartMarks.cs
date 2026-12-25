@@ -1,12 +1,11 @@
 using System.Text;
-using System.Text.Json;
 
 namespace WorkflowBoard.Core.Services;
 
 /// <summary>Cross-process start marks stored at logs/.starting.json.</summary>
 public sealed class StartMarks
 {
-    static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    static readonly Newtonsoft.Json.JsonSerializerSettings Json = JsonUtil.Web;
     readonly object _lock = new();
 
     public sealed class Entry
@@ -27,7 +26,7 @@ public sealed class StartMarks
             {
                 var p = PathOf(rootDir);
                 if (!File.Exists(p)) return map;
-                var raw = JsonSerializer.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(p, Encoding.UTF8), Json);
+                var raw = JsonUtil.Deserialize<Dictionary<string, Entry>>(File.ReadAllText(p, Encoding.UTF8), Json);
                 if (raw != null)
                     foreach (var kv in raw) map[kv.Key] = kv.Value;
             }
@@ -44,7 +43,7 @@ public sealed class StartMarks
             {
                 var p = PathOf(rootDir);
                 Directory.CreateDirectory(Path.GetDirectoryName(p)!);
-                File.WriteAllText(p, JsonSerializer.Serialize(map, Json), new UTF8Encoding(false));
+                File.WriteAllText(p, JsonUtil.Serialize(map, Json), new UTF8Encoding(false));
             }
             catch { /* best-effort */ }
         }

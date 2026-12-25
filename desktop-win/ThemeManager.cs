@@ -1,7 +1,7 @@
 using System.IO;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
+using Newtonsoft.Json;
 
 namespace WorkflowBoard;
 
@@ -21,7 +21,7 @@ internal static class ThemeManager
     const string DarkSource = "Themes/DarkGlass.xaml";
     const string ControlsSource = "Themes/Controls.xaml";
 
-    static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    static readonly JsonSerializerSettings JsonOptions = new() { Formatting = Formatting.Indented };
 
     public static ThemeKind Current { get; private set; } = ThemeKind.Light;
     public static bool IsDark => Current == ThemeKind.Dark;
@@ -100,10 +100,14 @@ internal static class ThemeManager
             var path = SettingsPath;
             if (!File.Exists(path)) return ThemeKind.Light;
             var json = File.ReadAllText(path);
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty("theme", out var theme))
+            var root = Newtonsoft.Json.Linq.JObject.Parse(json);
+            var theme = root.GetValue("theme", StringComparison.OrdinalIgnoreCase)
+                ?? root.GetValue("Theme", StringComparison.OrdinalIgnoreCase);
+            if (theme != null)
             {
-                var value = theme.GetString();
+                var value = theme.Type == Newtonsoft.Json.Linq.JTokenType.String
+                    ? theme.ToObject<string>()
+                    : theme.ToString();
                 if (string.Equals(value, "Dark", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(value, "DarkGlass", StringComparison.OrdinalIgnoreCase))
                     return ThemeKind.Dark;
@@ -123,7 +127,7 @@ internal static class ThemeManager
             var path = SettingsPath;
             var dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            var payload = JsonSerializer.Serialize(new UiSettings { Theme = Current == ThemeKind.Dark ? "Dark" : "Light" }, JsonOptions);
+            var payload = JsonConvert.SerializeObject(new UiSettings { Theme = Current == ThemeKind.Dark ? "Dark" : "Light" }, JsonOptions);
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, payload);
             File.Copy(tmp, path, overwrite: true);

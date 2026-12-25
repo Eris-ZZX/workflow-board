@@ -110,7 +110,7 @@ public sealed class DefaultProcessLauncher : IProcessLauncher
         try
         {
             ProcessStartInfo psi;
-            if (OperatingSystem.IsWindows())
+            if (Compat.IsWindows())
             {
                 var wrapper = Path.Combine(logDir, "_run_" + svc.Key + ".bat");
                 var sb = new StringBuilder();
@@ -147,8 +147,13 @@ public sealed class DefaultProcessLauncher : IProcessLauncher
                 sb.AppendLine("echo \"[launcher] $(date '+%Y-%m-%d %H:%M:%S') starting " + svc.Key + "\"");
                 sb.AppendLine(svc.Cmd);
                 File.WriteAllText(wrapper, sb.ToString(), new UTF8Encoding(false));
-                try { File.SetUnixFileMode(wrapper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute); }
-                catch { /* ignore on platforms without unix modes */ }
+#if !NETFRAMEWORK
+                if (!OperatingSystem.IsWindows())
+                {
+                    try { File.SetUnixFileMode(wrapper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute); }
+                    catch { /* ignore on platforms without unix modes */ }
+                }
+#endif
                 psi = new ProcessStartInfo("/bin/sh", "-c " + ShellQuote(wrapper + " >> " + ShellQuote(logFile) + " 2>&1"))
                 {
                     UseShellExecute = false,
@@ -172,7 +177,7 @@ public sealed class DefaultProcessLauncher : IProcessLauncher
         {
             try
             {
-                var psi = OperatingSystem.IsWindows()
+                var psi = Compat.IsWindows()
                     ? new ProcessStartInfo("cmd.exe", "/c " + svc.StopCmd)
                     : new ProcessStartInfo("/bin/sh", "-c " + ShellQuote(svc.StopCmd));
                 psi.UseShellExecute = false;
@@ -214,7 +219,7 @@ public sealed class DefaultProcessLauncher : IProcessLauncher
         if (pid <= 0) return;
         try
         {
-            if (OperatingSystem.IsWindows())
+            if (Compat.IsWindows())
             {
                 var psi = new ProcessStartInfo("taskkill.exe", "/F /T /PID " + pid)
                 {
@@ -230,7 +235,11 @@ public sealed class DefaultProcessLauncher : IProcessLauncher
                 try
                 {
                     using var p = Process.GetProcessById(pid);
+#if NETFRAMEWORK
+                    p.Kill();
+#else
                     p.Kill(entireProcessTree: true);
+#endif
                     p.WaitForExit(8000);
                 }
                 catch { /* already gone */ }
