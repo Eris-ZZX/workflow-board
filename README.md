@@ -8,14 +8,14 @@
 - **多仓**：通过 `repos.yaml` 配置若干仓库
 - **工作流标签**：按 `wf:*` label 过滤 Issue，自动刷新
 - **只读**：本仓不做 Issue 写回、不替代产品仓
-- **单一桌面程序**：`.NET 10` WPF（`desktop-win/`）单托盘 + 贴边状态条；点击贴边条直接打开「工作流看板 / 端口服务」合并主窗口
+- **单一桌面程序**：`.NET Framework 4.8` WPF（`desktop-win/`，`net48` x64）单托盘 + 贴边状态条；点击贴边条直接打开「工作流看板 / 端口服务」合并主窗口。运行依赖 Windows 10/11 自带的 .NET Framework 4.8 与 Edge WebView2 Runtime
 
 ## 架构
 
-本仓是单一 `.NET 10` 进程，不再拉起独立后端：
+本仓是单一桌面进程，不再拉起独立后端：
 
-1. **Core**（`Core/`）：看板聚合、花费/网关、DPAPI 密钥、本机服务引擎与 CLI 分发。
-2. **桌面壳**（`desktop-win/`）：1 个托盘、1 个贴边状态条、1 个合并主窗口。关主窗口隐藏到托盘；托盘退出**绝不停止**本机运行中的服务进程。重开后按端口探测自动接管。
+1. **Core**（`Core/`）：看板聚合、花费/网关、DPAPI 密钥、本机服务引擎与 CLI 分发。目标框架 `net48;net10.0`（桌面壳走 `net48`，单测走 `net10.0`）。
+2. **桌面壳**（`desktop-win/`）：`net48` WPF。1 个托盘、1 个贴边状态条、1 个合并主窗口。关主窗口隐藏到托盘；托盘退出**绝不停止**本机运行中的服务进程。重开后按端口探测自动接管。
 3. **CLI**（`pc.bat` / `WorkflowBoard.exe`）：`status` / `list` / `start` / `stop` / `restart`。
 
 旧版 `888.server` 可作为只读备份保留，与新版零冲突。本仓不再包含旧 Node 后端。
@@ -41,7 +41,7 @@ GitHub Token、Cursor 会话、网关 key 优先读 DPAPI 文件；没有该文�
 
 ## 构建与自测
 
-依赖：本机需 **.NET SDK 10**。Windows 上一键脚本：
+依赖：本机需 **.NET SDK 10**（用于编译 `net48` 与跑 `net10.0` 单测）以及 **.NET Framework 4.8 targeting pack**（或还原 `Microsoft.NETFramework.ReferenceAssemblies`）。Windows 上一键脚本：
 
 ```bat
 build.bat
@@ -50,19 +50,20 @@ build.bat --no-test
 
 - 默认：`Release` 编译 `WorkflowBoard.sln`，再跑 `Core.Tests`
 - `--no-test`：只编译
-- 产物路径：`desktop-win\bin\Release\net10.0-windows\WorkflowBoard.exe`（与 `pc.bat` 默认优先查找的路径一致）
+- 产物路径：`desktop-win\bin\Release\net48\WorkflowBoard.exe`（与 `pc.bat` 默认优先查找的路径一致）
+- 本阶段只改代码与工程配置，**不生成** `dist/*.zip` 精简发布包
 
 也可手动：
 
 ```bash
 dotnet build WorkflowBoard.sln -c Release
-dotnet test Core.Tests/WorkflowBoard.Core.Tests.csproj
+dotnet test WorkflowBoard.sln -c Release
 ```
 
 ## 启动 GUI
 
 ```bat
-desktop-win\bin\Release\net10.0-windows\WorkflowBoard.exe
+desktop-win\bin\Release\net48\WorkflowBoard.exe
 ```
 
 或无参数运行 `pc.bat`。单实例 Mutex：再次启动会唤醒已有主窗口。
@@ -175,9 +176,9 @@ pc.bat restart <key或name>
 | 路径 | 说明 |
 |------|------|
 | `repos.yaml` | 多仓配置：QE / PQE / 看板本仓 + `columns` 列定义 + wf label 约定 + `doneClosedDays` |
-| `Core/` | .NET 10 核心类库：看板、花费/网关、密钥、服务引擎、CLI |
-| `Core.Tests/` | `dotnet test` 单元测试 |
-| `desktop-win/` | 统一 WPF 桌面端：托盘、贴边条、合并主窗口、服务维护弹窗 |
+| `Core/` | 核心类库（`net48;net10.0`）：看板、花费/网关、密钥、服务引擎、CLI |
+| `Core.Tests/` | `dotnet test` 单元测试（`net10.0`） |
+| `desktop-win/` | 统一 WPF 桌面端（`net48`）：托盘、贴边条、合并主窗口、服务维护弹窗 |
 | `WorkflowBoard.sln` | 解决方案 |
 | `build.bat` | Windows 一键 Release 编译 + 单测 |
 | `pc.bat` | CLI 兼容入口，透传 `status / list / start / stop / restart` |

@@ -199,7 +199,7 @@ public partial class EdgeBarWindow : Window
         if (_pressArmed && !_dragged)
         {
             if (!string.IsNullOrEmpty(_pendingColumn))
-                _openColumn(_pendingColumn);
+                _openColumn(_pendingColumn!);
             else
                 _openMain();
         }

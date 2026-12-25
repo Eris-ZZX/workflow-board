@@ -89,7 +89,7 @@ public static class ServiceConfigWriter
         }
         var k = sb.ToString().Trim('-');
         if (k.Length == 0) k = "service";
-        if (k.Length > 40) k = k[..40].TrimEnd('-');
+        if (k.Length > 40) k = k.Substring(0, 40).TrimEnd('-');
 
         var set = new HashSet<string>(existing ?? Array.Empty<string>(), StringComparer.OrdinalIgnoreCase);
         if (!set.Contains(k)) return k;

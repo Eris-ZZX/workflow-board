@@ -1,4 +1,3 @@
-using System.Text.Json;
 
 namespace WorkflowBoard.Core.Services;
 
@@ -15,15 +14,11 @@ public sealed class ServiceConfig
         var list = new List<ServiceDef>();
         if (!File.Exists(path)) return list;
 
-        JsonDocument doc;
+        JsonTok root;
         try
         {
             var text = File.ReadAllText(path);
-            doc = JsonDocument.Parse(text, new JsonDocumentOptions
-            {
-                CommentHandling = JsonCommentHandling.Skip,
-                AllowTrailingCommas = true,
-            });
+            root = JsonTok.Parse(text, skipComments: true, allowTrailingCommas: true);
         }
         catch (Exception ex)
         {
@@ -31,9 +26,8 @@ public sealed class ServiceConfig
             return Clone(_lastGood) ?? list;
         }
 
-        using (doc)
         {
-            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+            if (root.ValueKind != JsonTokKind.Array)
             {
                 LastError = "顶层不是数组";
                 return Clone(_lastGood) ?? list;
@@ -41,9 +35,9 @@ public sealed class ServiceConfig
 
             try
             {
-                foreach (var el in doc.RootElement.EnumerateArray())
+                foreach (var el in root.EnumerateArray())
                 {
-                    if (el.ValueKind != JsonValueKind.Object) continue;
+                    if (el.ValueKind != JsonTokKind.Object) continue;
                     var s = new ServiceDef
                     {
                         Key = Str(el, "key"),
@@ -56,17 +50,17 @@ public sealed class ServiceConfig
                         StopCmd = Str(el, "stopCmd"),
                     };
                     if (s.Name.Length == 0) s.Name = s.Key;
-                    if (el.TryGetProperty("env", out var env) && env.ValueKind == JsonValueKind.Object)
+                    if (el.TryGetProperty("env", out var env) && env.ValueKind == JsonTokKind.Object)
                     {
                         foreach (var p in env.EnumerateObject())
-                            s.Env[p.Name] = p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? "" : p.Value.ToString();
+                            s.Env[p.Name] = p.Value.ValueKind == JsonTokKind.String ? p.Value.GetString() ?? "" : p.Value.ToString();
                     }
-                    if (el.TryGetProperty("deps", out var deps) && deps.ValueKind == JsonValueKind.Array)
+                    if (el.TryGetProperty("deps", out var deps) && deps.ValueKind == JsonTokKind.Array)
                     {
                         foreach (var d in deps.EnumerateArray())
                         {
-                            var ds = d.ValueKind == JsonValueKind.String ? d.GetString() : d.ToString();
-                            if (!string.IsNullOrEmpty(ds)) s.Deps.Add(ds);
+                            var ds = d.ValueKind == JsonTokKind.String ? d.GetString() : d.ToString();
+                            if (!string.IsNullOrEmpty(ds)) s.Deps.Add(ds!);
                         }
                     }
                     if (s.Key.Length > 0) list.Add(s);
@@ -87,15 +81,15 @@ public sealed class ServiceConfig
         return list;
     }
 
-    static string Str(JsonElement el, string name) =>
-        el.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.Null
-            ? (v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ToString())
+    static string Str(JsonTok el, string name) =>
+        el.TryGetProperty(name, out var v) && v.ValueKind != JsonTokKind.Null
+            ? (v.ValueKind == JsonTokKind.String ? v.GetString() ?? "" : v.ToString())
             : "";
 
-    static int Int(JsonElement el, string name)
+    static int Int(JsonTok el, string name)
     {
-        if (!el.TryGetProperty(name, out var v) || v.ValueKind == JsonValueKind.Null) return 0;
-        if (v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n)) return n;
+        if (!el.TryGetProperty(name, out var v) || v.ValueKind == JsonTokKind.Null) return 0;
+        if (v.ValueKind == JsonTokKind.Number && v.TryGetInt32(out var n)) return n;
         return int.TryParse(v.ToString(), out var p) ? p : 0;
     }
 

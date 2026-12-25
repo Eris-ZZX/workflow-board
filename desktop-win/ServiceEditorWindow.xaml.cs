@@ -169,13 +169,16 @@ public partial class ServiceEditorWindow : Window
         _current.Dir = DirBox.Text.Trim();
         _current.Cmd = CmdBox.Text.Trim();
         _current.StopCmd = StopBox.Text.Trim();
-        _current.Deps = DepsBox.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        _current.Deps = DepsBox.Text.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => s.Trim())
+            .Where(s => s.Length > 0)
+            .ToList();
         _current.Env = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var line in EnvBox.Text.Replace("\r\n", "\n").Split('\n'))
         {
             var idx = line.IndexOf('=');
             if (idx <= 0) continue;
-            _current.Env[line[..idx].Trim()] = line[(idx + 1)..];
+            _current.Env[line.Substring(0, idx).Trim()] = line.Substring(idx + 1);
         }
         ServiceList.Items.Refresh();
     }

@@ -13,7 +13,7 @@ public sealed class PortTable : IPortTable
 
     public IReadOnlyDictionary<int, int> Listeners()
     {
-        if (OperatingSystem.IsWindows()) return WindowsListeners();
+        if (Compat.IsWindows()) return WindowsListeners();
         return LinuxListeners();
     }
 
@@ -44,7 +44,7 @@ public sealed class PortTable : IPortTable
             var local = parts[1];
             var colon = local.LastIndexOf(':');
             if (colon < 0) continue;
-            if (!int.TryParse(local[(colon + 1)..], System.Globalization.NumberStyles.HexNumber, null, out var port)) continue;
+            if (!int.TryParse(local.Substring(colon + 1), System.Globalization.NumberStyles.HexNumber, null, out var port)) continue;
             if (port > 0 && !map.ContainsKey(port)) map[port] = 0;
             _ = ipv6;
         }
@@ -67,7 +67,14 @@ public sealed class PortTable : IPortTable
                 foreach (var fd in fds)
                 {
                     string? target;
-                    try { target = new FileInfo(fd).LinkTarget; }
+                    try
+                    {
+#if NETFRAMEWORK
+                        target = null;
+#else
+                        target = new FileInfo(fd).LinkTarget;
+#endif
+                    }
                     catch { continue; }
                     if (target is null || !target.StartsWith("socket:[", StringComparison.Ordinal)) continue;
                 }
@@ -99,7 +106,7 @@ public sealed class PortTable : IPortTable
         {
             if (GetExtendedTcpTable(buf, ref size, false, af, TcpTableOwnerPidListener, 0) != 0) return;
             var count = Marshal.ReadInt32(buf);
-            var rowPtr = buf + 4;
+            var rowPtr = IntPtr.Add(buf, 4);
             var rowSize = af == AfInet ? Marshal.SizeOf<MibTcpRowOwnerPid>() : 56;
             for (var i = 0; i < count; i++)
             {
@@ -107,15 +114,15 @@ public sealed class PortTable : IPortTable
                 uint pid;
                 if (af == AfInet)
                 {
-                    var row = Marshal.PtrToStructure<MibTcpRowOwnerPid>(rowPtr + i * rowSize);
+                    var row = Marshal.PtrToStructure<MibTcpRowOwnerPid>(IntPtr.Add(rowPtr, i * rowSize));
                     port = (int)(((row.LocalPort & 0xFF) << 8) | ((row.LocalPort >> 8) & 0xFF));
                     pid = row.OwningPid;
                 }
                 else
                 {
-                    var rawPort = Marshal.ReadInt16(rowPtr + i * rowSize + 20);
+                    var rawPort = Marshal.ReadInt16(IntPtr.Add(rowPtr, i * rowSize + 20));
                     port = ((rawPort & 0xFF) << 8) | ((rawPort >> 8) & 0xFF);
-                    pid = (uint)Marshal.ReadInt32(rowPtr + i * rowSize + 52);
+                    pid = (uint)Marshal.ReadInt32(IntPtr.Add(rowPtr, i * rowSize + 52));
                 }
                 if (port > 0 && pid > 0)
                 {

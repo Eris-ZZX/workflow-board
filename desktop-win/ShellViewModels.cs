@@ -803,7 +803,7 @@ public sealed class IssueCardVm : INotifyPropertyChanged
             UpdatedDetailText = AbsoluteTime(row.UpdatedAt),
             Conclusion = string.IsNullOrWhiteSpace(row.Conclusion) || row.Conclusion == "（暂无结论）"
                 ? ""
-                : row.Conclusion.Trim(),
+                : row.Conclusion!.Trim(),
         };
     }
 

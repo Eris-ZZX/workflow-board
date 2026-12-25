@@ -35,7 +35,7 @@ internal static class AutoStart
 
             if (enabled)
             {
-                var exe = Environment.ProcessPath;
+                var exe = Compat.ProcessPath;
                 if (string.IsNullOrEmpty(exe)) return false;
                 key.SetValue(ValueName, $"\"{exe}\"");
             }

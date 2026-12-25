@@ -28,7 +28,7 @@ if "%NO_TEST%"=="0" (
   if errorlevel 1 exit /b %ERRORLEVEL%
 )
 
-set "EXE=%~dp0desktop-win\bin\Release\net10.0-windows\WorkflowBoard.exe"
+set "EXE=%~dp0desktop-win\bin\Release\net48\WorkflowBoard.exe"
 if not exist "%EXE%" (
   echo WorkflowBoard.exe not found: %EXE%
   exit /b 1

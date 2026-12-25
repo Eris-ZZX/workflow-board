@@ -32,7 +32,7 @@ public static class MarkdownParser
         void Flush()
         {
             if (current is null) return;
-            var joined = string.Join('\n', buf).Trim();
+            var joined = string.Join("\n", buf).Trim();
             var value = joined.Length == 0 ? null : joined;
             if (current == "task") task = value;
             else if (current == "conclusion") conclusion = value;
@@ -61,7 +61,7 @@ public static class MarkdownParser
     public static string? Clamp(string? text, int maxLen = 2000)
     {
         if (text is null) return null;
-        return text.Length > maxLen ? text[..maxLen] + "…（已截断）" : text;
+        return text.Length > maxLen ? text.Substring(0, maxLen) + "…（已截断）" : text;
     }
 
     public static List<int> ExtractLinkedPRNumbers(string? body)

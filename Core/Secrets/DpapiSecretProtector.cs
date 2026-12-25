@@ -13,14 +13,22 @@ public sealed class DpapiSecretProtector : ISecretProtector
 
     public Task<byte[]> ProtectAsync(byte[] plain, CancellationToken ct = default)
     {
+#if NETFRAMEWORK
+        if (!Compat.IsWindows())
+#else
         if (!OperatingSystem.IsWindows())
+#endif
             throw new SecretStoreException("本机密钥无法写入");
         return Task.FromResult(Protect(plain));
     }
 
     public Task<byte[]> UnprotectAsync(byte[] protectedBytes, CancellationToken ct = default)
     {
+#if NETFRAMEWORK
+        if (!Compat.IsWindows())
+#else
         if (!OperatingSystem.IsWindows())
+#endif
             throw new SecretStoreException("本机密钥无法读取");
         return Task.FromResult(Unprotect(protectedBytes));
     }

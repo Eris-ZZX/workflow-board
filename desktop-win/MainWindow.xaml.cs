@@ -412,7 +412,7 @@ public partial class MainWindow : Window
                 if (_lastLogKey != key)
                 {
                     ReplaceLog(new[] { new LogLineVm { Text = "尚无日志文件 logs/" + key + ".log" } });
-                    _lastLogKey = key;
+                    _lastLogKey = key!;
                     _lastLogLength = -1;
                 }
                 return;
@@ -425,7 +425,7 @@ public partial class MainWindow : Window
                 _renderedLog.Clear();
                 LogBox.Document.Blocks.Clear();
             }
-            _lastLogKey = key;
+            _lastLogKey = key!;
             _lastLogLength = info.Length;
 
             string text;
@@ -434,7 +434,13 @@ public partial class MainWindow : Window
                 text = reader.ReadToEnd();
 
             var lines = text.Replace("\r\n", "\n").Split('\n');
-            var take = lines.Length > 400 ? lines[^400..] : lines;
+            string[] take;
+            if (lines.Length > 400)
+            {
+                take = new string[400];
+                Array.Copy(lines, lines.Length - 400, take, 0, 400);
+            }
+            else take = lines;
             var next = new LogLineVm[take.Length];
             for (var i = 0; i < take.Length; i++)
                 next[i] = new LogLineVm { Text = take[i], IsError = IsErrorLine(take[i]) };
@@ -582,9 +588,9 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(initial)) return;
             _vm.ShowBoard = false;
             _vm.ShowServicePage = true;
-            ServicePageHost.BindService(card.Key, card.Name, card.Port, initial);
+            ServicePageHost.BindService(card.Key, card.Name, card.Port, initial!);
             SyncChrome();
-            await PresentServicePageAsync(card, initial).ConfigureAwait(true);
+            await PresentServicePageAsync(card, initial!).ConfigureAwait(true);
         }
         finally
         {
@@ -596,8 +602,8 @@ public partial class MainWindow : Window
     {
         var card = CurrentPageCard();
         if (card is null || string.IsNullOrWhiteSpace(card.PageUrl)) return;
-        ServicePageHost.BindService(card.Key, card.Name, card.Port, card.PageUrl);
-        await PresentServicePageAsync(card, card.PageUrl).ConfigureAwait(true);
+        ServicePageHost.BindService(card.Key, card.Name, card.Port, card.PageUrl!);
+        await PresentServicePageAsync(card, card.PageUrl!).ConfigureAwait(true);
     }
 
     async Task PresentServicePageAsync(ServiceCardVm card, string initial)
@@ -917,7 +923,7 @@ public partial class MainWindow : Window
         if (stamp.Success)
         {
             paragraph.Inlines.Add(new Run(stamp.Value) { Foreground = ThemeBrushes.TextFaint });
-            var rest = text[stamp.Length..];
+            var rest = text.Substring(stamp.Length);
             if (rest.Length > 0)
                 paragraph.Inlines.Add(new Run(rest) { Foreground = line.Foreground });
         }

@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Text.Json;
 
 namespace WorkflowBoard.Core.Board;
 
@@ -21,9 +20,9 @@ public sealed class GitHubClient
         ?? Environment.GetEnvironmentVariable("GH_TOKEN")
         ?? "";
 
-    public async Task<List<JsonElement>> GetAsync(string url, int maxPages = 5, int pageSize = 100, CancellationToken ct = default)
+    public async Task<List<JsonTok>> GetAsync(string url, int maxPages = 5, int pageSize = 100, CancellationToken ct = default)
     {
-        var output = new List<JsonElement>();
+        var output = new List<JsonTok>();
         for (var page = 1; page <= maxPages; page++)
         {
             var sep = url.Contains('?') ? "&" : "?";
@@ -41,12 +40,12 @@ public sealed class GitHubClient
                     res.Headers.TryGetValues("x-ratelimit-remaining", out var rl) ? rl.FirstOrDefault() : null);
             }
 
-            await using var stream = await res.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+            var payload = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            var root = JsonTok.Parse(payload);
             var count = 0;
-            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+            if (root.ValueKind == JsonTokKind.Array)
             {
-                foreach (var item in doc.RootElement.EnumerateArray())
+                foreach (var item in root.EnumerateArray())
                 {
                     output.Add(item.Clone());
                     count++;
@@ -54,7 +53,7 @@ public sealed class GitHubClient
             }
             else
             {
-                output.Add(doc.RootElement.Clone());
+                output.Add(root.Clone());
                 count = 1;
             }
 
@@ -114,7 +113,7 @@ public sealed class GitHubClient
         }
         else if (!string.IsNullOrWhiteSpace(owner))
         {
-            url = $"{_apiBase().TrimEnd('/')}/users/{Uri.EscapeDataString(owner.Trim())}/repos?type=owner&sort=pushed&direction=desc";
+            url = $"{_apiBase().TrimEnd('/')}/users/{Uri.EscapeDataString(owner!.Trim())}/repos?type=owner&sort=pushed&direction=desc";
         }
         else
         {
@@ -125,12 +124,12 @@ public sealed class GitHubClient
         return raw.Select(ToRepoSummary).Where(r => r != null).Cast<VisibleRepo>().ToList();
     }
 
-    public static VisibleRepo? ToRepoSummary(JsonElement r)
+    public static VisibleRepo? ToRepoSummary(JsonTok r)
     {
-        if (r.ValueKind != JsonValueKind.Object) return null;
+        if (r.ValueKind != JsonTokKind.Object) return null;
         var full = r.TryGetProperty("full_name", out var fn) ? fn.GetString() : null;
         if (string.IsNullOrEmpty(full)) return null;
-        var parts = full.Split('/', 2);
+        var parts = full!.Split('/', 2);
         var owner = parts[0];
         var name = r.TryGetProperty("name", out var n) ? n.GetString() : (parts.Length > 1 ? parts[1] : "");
         if (string.IsNullOrEmpty(owner) || string.IsNullOrEmpty(name)) return null;
@@ -139,37 +138,37 @@ public sealed class GitHubClient
             Owner = owner,
             Repo = name!,
             FullName = $"{owner}/{name}",
-            Description = r.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() ?? "" : "",
-            Private = r.TryGetProperty("private", out var p) && p.ValueKind == JsonValueKind.True,
-            Fork = r.TryGetProperty("fork", out var f) && f.ValueKind == JsonValueKind.True,
-            Archived = r.TryGetProperty("archived", out var a) && a.ValueKind == JsonValueKind.True,
+            Description = r.TryGetProperty("description", out var d) && d.ValueKind == JsonTokKind.String ? d.GetString() ?? "" : "",
+            Private = r.TryGetProperty("private", out var p) && p.ValueKind == JsonTokKind.True,
+            Fork = r.TryGetProperty("fork", out var f) && f.ValueKind == JsonTokKind.True,
+            Archived = r.TryGetProperty("archived", out var a) && a.ValueKind == JsonTokKind.True,
             HtmlUrl = r.TryGetProperty("html_url", out var h) ? h.GetString() ?? $"https://github.com/{owner}/{name}" : $"https://github.com/{owner}/{name}",
-            DefaultBranch = r.TryGetProperty("default_branch", out var db) && db.ValueKind == JsonValueKind.String ? db.GetString() : null,
-            PushedAt = r.TryGetProperty("pushed_at", out var pa) && pa.ValueKind == JsonValueKind.String ? pa.GetString() : null,
-            UpdatedAt = r.TryGetProperty("updated_at", out var ua) && ua.ValueKind == JsonValueKind.String ? ua.GetString() : null,
+            DefaultBranch = r.TryGetProperty("default_branch", out var db) && db.ValueKind == JsonTokKind.String ? db.GetString() : null,
+            PushedAt = r.TryGetProperty("pushed_at", out var pa) && pa.ValueKind == JsonTokKind.String ? pa.GetString() : null,
+            UpdatedAt = r.TryGetProperty("updated_at", out var ua) && ua.ValueKind == JsonTokKind.String ? ua.GetString() : null,
         };
     }
 
-    public static GitHubIssueRaw? ParseIssue(JsonElement it)
+    public static GitHubIssueRaw? ParseIssue(JsonTok it)
     {
-        if (it.ValueKind != JsonValueKind.Object) return null;
+        if (it.ValueKind != JsonTokKind.Object) return null;
         if (!it.TryGetProperty("number", out var numEl) || !numEl.TryGetInt32(out var number)) return null;
         var labels = new List<string>();
-        if (it.TryGetProperty("labels", out var labelsEl) && labelsEl.ValueKind == JsonValueKind.Array)
+        if (it.TryGetProperty("labels", out var labelsEl) && labelsEl.ValueKind == JsonTokKind.Array)
         {
             foreach (var l in labelsEl.EnumerateArray())
             {
-                if (l.ValueKind == JsonValueKind.String) labels.Add(l.GetString() ?? "");
-                else if (l.ValueKind == JsonValueKind.Object && l.TryGetProperty("name", out var ln))
+                if (l.ValueKind == JsonTokKind.String) labels.Add(l.GetString() ?? "");
+                else if (l.ValueKind == JsonTokKind.Object && l.TryGetProperty("name", out var ln))
                     labels.Add(ln.GetString() ?? "");
             }
         }
         var assignees = new List<string>();
-        if (it.TryGetProperty("assignees", out var asEl) && asEl.ValueKind == JsonValueKind.Array)
+        if (it.TryGetProperty("assignees", out var asEl) && asEl.ValueKind == JsonTokKind.Array)
         {
             foreach (var a in asEl.EnumerateArray())
             {
-                if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("login", out var login))
+                if (a.ValueKind == JsonTokKind.Object && a.TryGetProperty("login", out var login))
                     assignees.Add(login.GetString() ?? "");
             }
         }
@@ -179,11 +178,11 @@ public sealed class GitHubClient
             Title = it.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "",
             State = it.TryGetProperty("state", out var s) ? s.GetString() : "open",
             HtmlUrl = it.TryGetProperty("html_url", out var h) ? h.GetString() : null,
-            Body = it.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString() : null,
+            Body = it.TryGetProperty("body", out var b) && b.ValueKind == JsonTokKind.String ? b.GetString() : null,
             UpdatedAt = it.TryGetProperty("updated_at", out var u) ? u.GetString() : null,
             CreatedAt = it.TryGetProperty("created_at", out var c) ? c.GetString() : null,
-            ClosedAt = it.TryGetProperty("closed_at", out var cl) && cl.ValueKind == JsonValueKind.String ? cl.GetString() : null,
-            IsPullRequest = it.TryGetProperty("pull_request", out var pr) && pr.ValueKind is JsonValueKind.Object,
+            ClosedAt = it.TryGetProperty("closed_at", out var cl) && cl.ValueKind == JsonTokKind.String ? cl.GetString() : null,
+            IsPullRequest = it.TryGetProperty("pull_request", out var pr) && pr.ValueKind is JsonTokKind.Object,
             Labels = labels,
             Assignees = assignees,
         };

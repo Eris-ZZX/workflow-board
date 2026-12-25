@@ -91,7 +91,7 @@ public sealed class ServiceRuntime
         if (mark != null && !string.IsNullOrEmpty(mark.Fail))
         {
             info.Status = "failed";
-            info.FailReason = mark.Fail;
+            info.FailReason = mark.Fail!;
             return info;
         }
 

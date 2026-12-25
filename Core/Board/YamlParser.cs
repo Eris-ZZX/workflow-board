@@ -51,7 +51,7 @@ public static class YamlParser
             {
                 if (block != null && root.Lists.TryGetValue(block, out var list))
                 {
-                    var rest = content[2..];
+                    var rest = content.Substring(2);
                     item = new Dictionary<string, object?>(StringComparer.Ordinal);
                     list.Add(item);
                     var kv = KeyValue.Match(rest);
@@ -81,7 +81,7 @@ public static class YamlParser
             if (content.StartsWith("- ", StringComparison.Ordinal))
             {
                 if (item != null && listField != null && item.TryGetValue(listField, out var nested) && nested is List<string> nestedList)
-                    nestedList.Add(ParseScalar(content[2..]));
+                    nestedList.Add(ParseScalar(content.Substring(2)));
                 continue;
             }
 
@@ -118,10 +118,10 @@ public static class YamlParser
         var s = raw.Trim();
         if (s.Length >= 2)
         {
-            if (s[0] == '"' && s[^1] == '"')
-                return s[1..^1].Replace("\\\"", "\"").Replace("\\\\", "\\");
-            if (s[0] == '\'' && s[^1] == '\'')
-                return s[1..^1].Replace("''", "'");
+            if (s[0] == '"' && s[s.Length - 1] == '"')
+                return s.Substring(1, s.Length - 2).Replace("\\\"", "\"").Replace("\\\\", "\\");
+            if (s[0] == '\'' && s[s.Length - 1] == '\'')
+                return s.Substring(1, s.Length - 2).Replace("''", "'");
         }
         return s;
     }
@@ -153,7 +153,7 @@ public static class YamlParser
             }
             if (ch == '"') { inDouble = true; continue; }
             if (ch == '\'') { inSingle = true; continue; }
-            if (ch == '#' && i > 0 && line[i - 1] == ' ') return line[..i];
+            if (ch == '#' && i > 0 && line[i - 1] == ' ') return line.Substring(0, i);
         }
         return line;
     }

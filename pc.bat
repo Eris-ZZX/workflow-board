@@ -2,8 +2,8 @@
 setlocal EnableExtensions
 set "ROOT=%~dp0"
 set "EXE="
-if exist "%ROOT%desktop-win\bin\Release\net10.0-windows\WorkflowBoard.exe" set "EXE=%ROOT%desktop-win\bin\Release\net10.0-windows\WorkflowBoard.exe"
-if not defined EXE if exist "%ROOT%desktop-win\bin\Debug\net10.0-windows\WorkflowBoard.exe" set "EXE=%ROOT%desktop-win\bin\Debug\net10.0-windows\WorkflowBoard.exe"
+if exist "%ROOT%desktop-win\bin\Release\net48\WorkflowBoard.exe" set "EXE=%ROOT%desktop-win\bin\Release\net48\WorkflowBoard.exe"
+if not defined EXE if exist "%ROOT%desktop-win\bin\Debug\net48\WorkflowBoard.exe" set "EXE=%ROOT%desktop-win\bin\Debug\net48\WorkflowBoard.exe"
 if not defined EXE (
   echo WorkflowBoard.exe not found. Build first: build.bat
   exit /b 1
