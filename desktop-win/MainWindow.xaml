@@ -323,13 +323,14 @@
                                 <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.06"
                                                   Direction="270" Color="{DynamicResource UiShadowColor}" />
                             </Border.Effect>
+                            <Grid x:Name="ServiceListClip" Tag="15" SizeChanged="RoundedClip_SizeChanged">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <ItemsControl ItemsSource="{Binding ServiceGroups}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel>
                                                 <Border Background="{DynamicResource UiSectionHeader}"
-                                                        Padding="14,8,12,6"
+                                                        Padding="14,6,12,5"
                                                         BorderBrush="{DynamicResource UiHairline}">
                                                     <Border.Style>
                                                         <Style TargetType="Border">
@@ -353,7 +354,7 @@
                                                 <ItemsControl ItemsSource="{Binding Items}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border Padding="14,8,12,8" Cursor="Hand"
+                                                            <Border Padding="14,6,12,6" Cursor="Hand"
                                                                     MouseLeftButtonUp="ServiceCard_Click" Tag="{Binding Key}"
                                                                     ToolTip="{Binding StatusHint}"
                                                                     BorderBrush="{DynamicResource UiHairline}">
@@ -447,6 +448,7 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </ScrollViewer>
+                            </Grid>
                         </Border>
                     </DockPanel>
                 </Grid>
@@ -456,7 +458,7 @@
                 <Border Grid.Column="4" Background="{DynamicResource UiTonal}" CornerRadius="14" Padding="6">
                     <Border Background="{DynamicResource UiLogSurface}" CornerRadius="14"
                             BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
-                        <DockPanel>
+                        <DockPanel x:Name="LogCardClip" Tag="13" SizeChanged="RoundedClip_SizeChanged">
                             <Border DockPanel.Dock="Top" Height="32" Padding="10,0"
                                     BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1">
                                 <DockPanel>
