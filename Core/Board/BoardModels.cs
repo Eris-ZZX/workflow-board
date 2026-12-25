@@ -45,6 +45,7 @@ public sealed class BoardIssue
     public string? Conclusion { get; set; }
     public string? DataNote { get; set; }
     public string? Body { get; set; }
+    public string IssueType { get; set; } = "";
     public List<int> LinkedPRs { get; set; } = new();
 }
 
@@ -163,6 +164,53 @@ public static class BoardConstants
             if (set.Contains(label)) return label;
         }
         return null;
+    }
+
+    static readonly HashSet<string> BugTypeLabels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bug", "type:bug",
+    };
+
+    static readonly HashSet<string> FeatTypeLabels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "feat", "feature", "enhancement", "type:feat", "type:feature",
+    };
+
+    static readonly HashSet<string> ChoreTypeLabels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "chore", "documentation", "docs", "refactor", "type:chore",
+    };
+
+    /// <summary>
+    /// Normalize issue type labels. Matching is case-insensitive and trimmed.
+    /// When several type labels are present, priority is bug &gt; feat &gt; chore.
+    /// Unmatched labels return <c>""</c> (unclassified).
+    /// </summary>
+    public static string ResolveIssueType(IEnumerable<string>? labels)
+    {
+        if (labels is null) return "";
+        var hasBug = false;
+        var hasFeat = false;
+        var hasChore = false;
+        foreach (var raw in labels)
+        {
+            var label = (raw ?? "").Trim();
+            if (label.Length == 0) continue;
+            if (BugTypeLabels.Contains(label)) hasBug = true;
+            else if (FeatTypeLabels.Contains(label)) hasFeat = true;
+            else if (ChoreTypeLabels.Contains(label)) hasChore = true;
+        }
+        if (hasBug) return "bug";
+        if (hasFeat) return "feat";
+        if (hasChore) return "chore";
+        return "";
+    }
+
+    public static bool IsIssueTypeLabel(string? label)
+    {
+        var value = (label ?? "").Trim();
+        if (value.Length == 0) return false;
+        return BugTypeLabels.Contains(value) || FeatTypeLabels.Contains(value) || ChoreTypeLabels.Contains(value);
     }
 
     public const int DefaultDoneClosedDays = 14;

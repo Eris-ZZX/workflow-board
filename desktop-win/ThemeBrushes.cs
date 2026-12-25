@@ -57,6 +57,28 @@ internal static class ThemeBrushes
     public static Brush RailSelected => Get("UiRailSelected");
     public static Brush RailSelectedStroke => Get("UiRailSelectedStroke");
     public static Brush OnAccentSoft => Get("UiOnAccentSoft");
+    public static Brush TypeBugBg => Get("UiTypeBugBg");
+    public static Brush TypeBugFg => Get("UiTypeBugFg");
+    public static Brush TypeFeatBg => Get("UiTypeFeatBg");
+    public static Brush TypeFeatFg => Get("UiTypeFeatFg");
+    public static Brush TypeChoreBg => Get("UiTypeChoreBg");
+    public static Brush TypeChoreFg => Get("UiTypeChoreFg");
+
+    public static Brush TypeBg(string? issueType) => IssueTypeBoard.GroupKey(issueType) switch
+    {
+        IssueTypeBoard.Bug => TypeBugBg,
+        IssueTypeBoard.Feat => TypeFeatBg,
+        IssueTypeBoard.Chore => TypeChoreBg,
+        _ => Tonal,
+    };
+
+    public static Brush TypeFg(string? issueType) => IssueTypeBoard.GroupKey(issueType) switch
+    {
+        IssueTypeBoard.Bug => TypeBugFg,
+        IssueTypeBoard.Feat => TypeFeatFg,
+        IssueTypeBoard.Chore => TypeChoreFg,
+        _ => TextMuted,
+    };
 
     public static Brush AccentFor(string columnKey) => columnKey switch
     {

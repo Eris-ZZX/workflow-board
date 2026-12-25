@@ -41,13 +41,16 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     GatewayBalanceSnapshot? _lastGateway;
     string? _lastGatewayError;
     string? _selectedIssueId;
-    bool _selectFirstIssue;
     IssueCardVm? _selectedIssue;
+    string _typeFilter = IssueTypeBoard.All;
+    bool _groupByType;
 
     public ObservableCollection<SpendRingVm> Rings { get; } = new();
     public ObservableCollection<string> RepoFilters { get; } = new() { "全部仓库" };
     public ObservableCollection<BoardColumnVm> Columns { get; } = new();
     public ObservableCollection<IssueCardVm> SelectedCards { get; } = new();
+    public ObservableCollection<IssueTypeFilterChipVm> TypeFilters { get; } = new();
+    public ObservableCollection<IssueListGroupVm> IssueListGroups { get; } = new();
     public ObservableCollection<ServiceCardVm> Services { get; } = new();
     public ObservableCollection<ServiceCardVm> VisibleServices { get; } = new();
     public ObservableCollection<ServiceGroupVm> ServiceGroups { get; } = new();
@@ -359,14 +362,15 @@ public sealed class ShellViewModel : INotifyPropertyChanged
             foreach (var card in col.AllCards)
                 card.NotifyTheme();
         }
+        foreach (var chip in TypeFilters)
+            chip.NotifyTheme();
         RefreshSelectedColumn();
         Raise(nameof(SelectedIssue));
+        Raise(nameof(GroupByTypeLabel));
     }
 
     public void SelectColumn(string key)
     {
-        if (!string.Equals(_selectedColumnKey, key, StringComparison.Ordinal))
-            _selectFirstIssue = true;
         SelectedColumnKey = key;
         ShowBoard = true;
     }
@@ -389,18 +393,57 @@ public sealed class ShellViewModel : INotifyPropertyChanged
             Raise(nameof(HasSelectedIssue));
             Raise(nameof(HasDetailBody));
             Raise(nameof(ShowColumnEmpty));
+            Raise(nameof(ShowFilterEmpty));
+            Raise(nameof(ShowListEmpty));
+            Raise(nameof(ShowIssueList));
             Raise(nameof(ShowBodyEmpty));
             Raise(nameof(DetailEmptyHint));
+            Raise(nameof(ListEmptyHint));
         }
     }
 
     public bool HasSelectedIssue => SelectedIssue != null;
     public bool HasDetailBody => !string.IsNullOrWhiteSpace(SelectedIssue?.Body);
-    public bool ShowColumnEmpty => SelectedCards.Count == 0;
+    public bool ShowColumnEmpty => ColumnVisibleCount == 0;
+    public bool ShowFilterEmpty => ColumnVisibleCount > 0 && SelectedCards.Count == 0;
+    public bool ShowListEmpty => SelectedCards.Count == 0;
+    public bool ShowIssueList => SelectedCards.Count > 0;
     public bool ShowBodyEmpty => HasSelectedIssue && !HasDetailBody;
     public string DetailEmptyHint => ShowColumnEmpty
         ? "当前状态没有 Issue"
+        : ShowFilterEmpty ? "当前筛选条件下无 Issue"
         : ShowBodyEmpty ? "主楼正文为空" : "";
+    public string ListEmptyHint => ShowColumnEmpty ? "当前状态没有 Issue" : "当前筛选条件下无 Issue";
+    public bool GroupByType
+    {
+        get => _groupByType;
+        set
+        {
+            if (!Set(ref _groupByType, value)) return;
+            Raise(nameof(GroupByTypeLabel));
+            RefreshSelectedColumn();
+        }
+    }
+    public string GroupByTypeLabel => GroupByType ? "按类型" : "分组";
+    public string TypeFilter
+    {
+        get => _typeFilter;
+        set
+        {
+            var next = IssueTypeBoard.NormalizeFilter(value);
+            if (!Set(ref _typeFilter, next)) return;
+            RefreshSelectedColumn();
+        }
+    }
+
+    int ColumnVisibleCount =>
+        Columns.FirstOrDefault(c => c.Key == _selectedColumnKey)?.VisibleCards.Count ?? 0;
+
+    public void SelectTypeFilter(string? key) => TypeFilter = key ?? IssueTypeBoard.All;
+
+    public void ToggleGroupByType() => GroupByType = !GroupByType;
+
+    public void ResetTypeFilter() => TypeFilter = IssueTypeBoard.All;
 
     public void SelectIssue(IssueCardVm? card) => SelectedIssue = card;
 
@@ -435,22 +478,55 @@ public sealed class ShellViewModel : INotifyPropertyChanged
         foreach (var col in Columns)
             col.IsSelected = col.Key == _selectedColumnKey;
         SelectedCards.Clear();
+        IssueListGroups.Clear();
         var current = Columns.FirstOrDefault(c => c.Key == _selectedColumnKey);
-        if (current != null)
+        var columnCards = current?.VisibleCards.ToList() ?? [];
+        var counts = IssueTypeBoard.Count(columnCards.Select(c => c.IssueType));
+        if (_typeFilter == IssueTypeBoard.Unclassified && !counts.HasUnclassified)
+            _typeFilter = IssueTypeBoard.All;
+        RebuildTypeFilters(counts);
+        var visible = IssueTypeBoard.FilterAndSort(columnCards, c => c.IssueType, c => c.UpdatedAt, _typeFilter);
+        foreach (var card in visible)
+            SelectedCards.Add(card);
+        foreach (var group in IssueTypeBoard.Group(visible, c => c.IssueType, c => c.UpdatedAt, _groupByType))
         {
-            foreach (var card in current.VisibleCards)
-                SelectedCards.Add(card);
+            var vm = new IssueListGroupVm
+            {
+                Key = group.Key,
+                Title = group.Title,
+                ShowHeader = _groupByType && group.Items.Count > 0,
+            };
+            foreach (var card in group.Items)
+                vm.Items.Add(card);
+            IssueListGroups.Add(vm);
         }
         IssueCardVm? next = null;
-        if (!_selectFirstIssue && !string.IsNullOrEmpty(_selectedIssueId))
+        if (!string.IsNullOrEmpty(_selectedIssueId))
             next = SelectedCards.FirstOrDefault(c => string.Equals(c.Id, _selectedIssueId, StringComparison.Ordinal));
         next ??= SelectedCards.FirstOrDefault();
-        _selectFirstIssue = false;
         SelectedIssue = next;
         Raise(nameof(SelectedColumnTitle));
         Raise(nameof(SelectedColumnCountText));
         Raise(nameof(ShowColumnEmpty));
+        Raise(nameof(ShowFilterEmpty));
+        Raise(nameof(ShowListEmpty));
+        Raise(nameof(ShowIssueList));
         Raise(nameof(DetailEmptyHint));
+        Raise(nameof(ListEmptyHint));
+        Raise(nameof(TypeFilter));
+        Raise(nameof(GroupByType));
+        Raise(nameof(GroupByTypeLabel));
+    }
+
+    void RebuildTypeFilters(IssueTypeCounts counts)
+    {
+        TypeFilters.Clear();
+        TypeFilters.Add(IssueTypeFilterChipVm.Create(IssueTypeBoard.All, "全部", counts.All, _typeFilter));
+        TypeFilters.Add(IssueTypeFilterChipVm.Create(IssueTypeBoard.Bug, "Bug", counts.Bug, _typeFilter));
+        TypeFilters.Add(IssueTypeFilterChipVm.Create(IssueTypeBoard.Feat, "功能", counts.Feat, _typeFilter));
+        TypeFilters.Add(IssueTypeFilterChipVm.Create(IssueTypeBoard.Chore, "杂项", counts.Chore, _typeFilter));
+        if (counts.HasUnclassified)
+            TypeFilters.Add(IssueTypeFilterChipVm.Create(IssueTypeBoard.Unclassified, "未分类", counts.Unclassified, _typeFilter));
     }
 
     void UpdateSyncStatus()
@@ -592,6 +668,44 @@ public sealed class BoardColumnVm : INotifyPropertyChanged
     void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
+public sealed class IssueTypeFilterChipVm : INotifyPropertyChanged
+{
+    public string Key { get; init; } = IssueTypeBoard.All;
+    public string Label { get; init; } = "";
+    public int Count { get; init; }
+    public string Text => Label + " " + Count;
+    public bool IsSelected { get; init; }
+    public Brush Background => IsSelected ? ThemeBrushes.RailSelected : ThemeBrushes.Tonal;
+    public Brush Foreground => IsSelected ? ThemeBrushes.OnAccentSoft : ThemeBrushes.TextMuted;
+
+    public static IssueTypeFilterChipVm Create(string key, string label, int count, string selected) => new()
+    {
+        Key = key,
+        Label = label,
+        Count = count,
+        IsSelected = string.Equals(IssueTypeBoard.NormalizeFilter(selected), key, StringComparison.Ordinal),
+    };
+
+    public void NotifyTheme()
+    {
+        Raise(nameof(Background));
+        Raise(nameof(Foreground));
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+public sealed class IssueListGroupVm
+{
+    public string Key { get; init; } = "";
+    public string Title { get; init; } = "";
+    public bool ShowHeader { get; init; }
+    public int Count => Items.Count;
+    public string HeaderText => Title + " · " + Count;
+    public ObservableCollection<IssueCardVm> Items { get; } = new();
+}
+
 public sealed class LinkedPrVm
 {
     public int Number { get; init; }
@@ -622,6 +736,12 @@ public sealed class IssueCardVm : INotifyPropertyChanged
     public bool HasAssignees => !string.IsNullOrWhiteSpace(AssigneesText);
     public string Body { get; init; } = "";
     public bool HasBody => !string.IsNullOrWhiteSpace(Body);
+    public string IssueType { get; init; } = "";
+    public bool HasIssueType => IssueTypeBoard.NormalizeType(IssueType).Length > 0;
+    public string IssueTypeText => IssueTypeBoard.DisplayName(IssueType);
+    public Brush TypeBadgeBg => ThemeBrushes.TypeBg(IssueType);
+    public Brush TypeBadgeFg => ThemeBrushes.TypeFg(IssueType);
+    public string UpdatedAt { get; init; } = "";
     public string UpdatedText { get; init; } = "";
     public string CreatedDetailText { get; init; } = "";
     public string UpdatedDetailText { get; init; } = "";
@@ -649,6 +769,8 @@ public sealed class IssueCardVm : INotifyPropertyChanged
         Raise(nameof(StatusSoft));
         Raise(nameof(RowBackground));
         Raise(nameof(SelectAccent));
+        Raise(nameof(TypeBadgeBg));
+        Raise(nameof(TypeBadgeFg));
     }
 
     public static IssueCardVm From(BoardIssue row, string columnKey, string columnTitle)
@@ -669,9 +791,13 @@ public sealed class IssueCardVm : INotifyPropertyChanged
                 Number = n,
                 Url = $"https://github.com/{owner}/{slug}/pull/{n}",
             }).ToList(),
-            Labels = row.Labels.Where(l => !l.StartsWith("wf:", StringComparison.OrdinalIgnoreCase)).ToList(),
+            Labels = row.Labels
+                .Where(l => !l.StartsWith("wf:", StringComparison.OrdinalIgnoreCase) && !BoardConstants.IsIssueTypeLabel(l))
+                .ToList(),
             AssigneesText = row.Assignees.Count == 0 ? "" : string.Join("、", row.Assignees),
             Body = row.Body ?? "",
+            IssueType = row.IssueType ?? "",
+            UpdatedAt = row.UpdatedAt ?? "",
             UpdatedText = RelativeTime(row.UpdatedAt),
             CreatedDetailText = AbsoluteTime(row.CreatedAt),
             UpdatedDetailText = AbsoluteTime(row.UpdatedAt),

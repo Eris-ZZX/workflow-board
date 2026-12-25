@@ -24,6 +24,7 @@
     <Compile Include="..\desktop-win\ThemeKeyParser.cs" Link="ThemeKeyParser.cs" />
     <Compile Include="..\desktop-win\IcoFile.cs" Link="IcoFile.cs" />
     <Compile Include="..\desktop-win\IssueMarkdownParser.cs" Link="IssueMarkdownParser.cs" />
+    <Compile Include="..\desktop-win\IssueTypeBoard.cs" Link="IssueTypeBoard.cs" />
   </ItemGroup>
 
 </Project>
