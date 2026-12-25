@@ -30,6 +30,17 @@ internal static class ThemeBrushes
     public static Brush DotStarting => Get("UiDotStarting");
     public static Brush DotStopped => Get("UiDotStopped");
     public static Brush DotError => Get("UiDotError");
+    public static Brush SvcDotRunning => Get("UiSvcDotRunning");
+    public static Brush SvcDotRunningHalo => Get("UiSvcDotRunningHalo");
+    public static Brush SvcDotStarting => Get("UiSvcDotStarting");
+    public static Brush SvcDotError => Get("UiSvcDotError");
+    public static Brush SvcDotStopped => Get("UiSvcDotStopped");
+    public static Brush RowSelectedBg => Get("UiRowSelectedBg");
+    public static Brush PortBadgeBg => Get("UiPortBadgeBg");
+    public static Brush PortBadgeFg => Get("UiPortBadgeFg");
+    public static Brush PortBadgeSelectedBg => Get("UiPortBadgeSelectedBg");
+    public static Brush PortBadgeSelectedFg => Get("UiPortBadgeSelectedFg");
+    public static Brush Hover => Get("UiHover");
     public static Brush LogError => Get("UiLogError");
     public static Brush WfBacklog => Get("UiWfBacklog");
     public static Brush WfDoing => Get("UiWfDoing");

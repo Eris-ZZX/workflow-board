@@ -79,4 +79,15 @@
     <SolidColorBrush x:Key="UiRowOpenFg" Color="#94A3B8" />
     <SolidColorBrush x:Key="UiRowOpenHoverBg" Color="#2A3140" />
     <SolidColorBrush x:Key="UiRowOpenHoverFg" Color="#60A5FA" />
+    <SolidColorBrush x:Key="UiSectionHeader" Color="#181C24" />
+    <SolidColorBrush x:Key="UiRowSelectedBg" Color="#1C2B42" />
+    <SolidColorBrush x:Key="UiSvcDotRunning" Color="#34D399" />
+    <SolidColorBrush x:Key="UiSvcDotRunningHalo" Color="#3334D399" />
+    <SolidColorBrush x:Key="UiSvcDotStarting" Color="#FBBF24" />
+    <SolidColorBrush x:Key="UiSvcDotError" Color="#F87171" />
+    <SolidColorBrush x:Key="UiSvcDotStopped" Color="#475569" />
+    <SolidColorBrush x:Key="UiPortBadgeBg" Color="#2A3140" />
+    <SolidColorBrush x:Key="UiPortBadgeFg" Color="#94A3B8" />
+    <SolidColorBrush x:Key="UiPortBadgeSelectedBg" Color="#1E3A5F" />
+    <SolidColorBrush x:Key="UiPortBadgeSelectedFg" Color="#93C5FD" />
 </ResourceDictionary>
