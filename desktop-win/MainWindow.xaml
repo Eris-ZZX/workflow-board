@@ -203,29 +203,33 @@
                   Visibility="{Binding ShowMainChrome, Converter={StaticResource BoolToVis}}">
             <Grid Visibility="{Binding ShowBoard, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="92" />
+                    <ColumnDefinition Width="156" />
                     <ColumnDefinition Width="8" />
-                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="300" MinWidth="240" MaxWidth="420" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" MinWidth="280" />
                 </Grid.ColumnDefinitions>
 
                 <Border Grid.Column="0" Background="{DynamicResource UiTonal}"
-                        CornerRadius="14" Padding="5,6">
+                        CornerRadius="14" Padding="6,8">
                     <ItemsControl ItemsSource="{Binding Columns}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Button Style="{StaticResource UiRailRow}" Tag="{Binding Key}"
-                                        Click="ColumnRail_Click" Margin="0,0,0,3" Height="52"
+                                        Click="ColumnRail_Click" Margin="0,0,0,4" Height="48"
                                         Background="{Binding RailBackground}"
                                         BorderBrush="{Binding RailBorder}">
-                                    <DockPanel>
-                                        <Border DockPanel.Dock="Left" Width="4" Height="28" CornerRadius="2"
-                                                Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="2,0,6,0" />
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding CountText}" FontSize="16" FontWeight="Bold"
-                                                       Foreground="{Binding RailForeground}" HorizontalAlignment="Center" />
-                                            <TextBlock Text="{Binding Title}" FontSize="10.5"
-                                                       Foreground="{Binding RailMutedForeground}" HorizontalAlignment="Center" />
-                                        </StackPanel>
+                                    <DockPanel Margin="4,0,8,0">
+                                        <Border DockPanel.Dock="Left" Width="4" Height="26" CornerRadius="2"
+                                                Background="{Binding AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Border DockPanel.Dock="Right" Background="{Binding SoftBrush}" CornerRadius="9"
+                                                Padding="7,1" MinWidth="22" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CountText}" FontSize="11" FontWeight="SemiBold"
+                                                       Foreground="{Binding AccentBrush}" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{Binding RailForeground}" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" />
                                     </DockPanel>
                                 </Button>
                             </DataTemplate>
@@ -235,106 +239,228 @@
 
                 <DockPanel Grid.Column="2">
                     <DockPanel DockPanel.Dock="Top" Height="28" Margin="0,0,0,6">
-                        <ComboBox DockPanel.Dock="Left" Width="168" Style="{StaticResource UiCompactCombo}"
+                        <ComboBox DockPanel.Dock="Left" Width="148" Style="{StaticResource UiCompactCombo}"
                                   ItemsSource="{Binding RepoFilters}" SelectedItem="{Binding SelectedRepo}" />
                         <TextBlock DockPanel.Dock="Right" Text="{Binding SelectedColumnCountText}"
                                    VerticalAlignment="Center" FontSize="11"
                                    Foreground="{DynamicResource UiTextFaint}" Margin="8,0,0,0" />
                         <TextBlock Text="{Binding SelectedColumnTitle}" FontWeight="SemiBold" FontSize="13"
-                                   VerticalAlignment="Center" Foreground="{DynamicResource UiText}" Margin="10,0,0,0" />
+                                   VerticalAlignment="Center" Foreground="{DynamicResource UiText}" Margin="8,0,0,0" />
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" Text="{Binding BoardHint}" Margin="0,0,0,6"
                                Foreground="{DynamicResource UiTextMuted}"
                                Visibility="{Binding BoardHint, Converter={StaticResource EmptyToVis}}" />
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl ItemsSource="{Binding SelectedCards}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border CornerRadius="14" Padding="14,11" Margin="0,0,2,8">
-                                        <Border.Effect>
-                                            <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.06"
-                                                              Direction="270" Color="{DynamicResource UiShadowColor}" />
-                                        </Border.Effect>
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Background" Value="{DynamicResource UiCard}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource UiHairline}" />
-                                                <Setter Property="BorderThickness" Value="1" />
-                                                <Style.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="BorderBrush" Value="{DynamicResource UiAccent}" />
-                                                        <Setter Property="Background" Value="{DynamicResource UiCardHover}" />
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <DockPanel>
-                                            <Button DockPanel.Dock="Right" Style="{StaticResource UiOpenLinkButton}"
-                                                    Tag="{Binding Url}" Click="OpenIssue_Click"
-                                                    VerticalAlignment="Top" Margin="8,0,0,0" />
-                                            <StackPanel>
-                                                <DockPanel Margin="0,0,0,6">
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding UpdatedText}" FontSize="10.5"
-                                                               VerticalAlignment="Center" Margin="8,0,0,0"
-                                                               Foreground="{DynamicResource UiTextFaint}" />
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Border Background="{DynamicResource UiTonal}" CornerRadius="8"
-                                                                Padding="6,1" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding NumberText}"
-                                                                       FontFamily="{StaticResource UiMono}" FontSize="11"
-                                                                       FontWeight="SemiBold"
-                                                                       Foreground="{DynamicResource UiAccent}" />
-                                                        </Border>
-                                                        <Border Background="{DynamicResource UiTonal}" CornerRadius="8"
-                                                                Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding RepoName}" FontSize="10.5"
-                                                                       Foreground="{DynamicResource UiTextMuted}" />
-                                                        </Border>
+                    <Border Background="{DynamicResource UiCard}" CornerRadius="14"
+                            BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
+                        <Grid x:Name="IssueListClip" Tag="13" SizeChanged="RoundedClip_SizeChanged">
+                            <TextBlock Text="当前状态没有 Issue" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource UiTextFaint}" FontSize="12.5"
+                                       Visibility="{Binding ShowColumnEmpty, Converter={StaticResource BoolToVis}}" />
+                            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                          Visibility="{Binding ShowColumnEmpty, Converter={StaticResource InverseBoolToVis}}">
+                                <ItemsControl ItemsSource="{Binding SelectedCards}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Padding="10,9,10,9" Cursor="Hand"
+                                                    MouseLeftButtonUp="IssueRow_Click" Tag="{Binding Id}"
+                                                    BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1"
+                                                    Background="{Binding RowBackground}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Setter Property="Background" Value="{Binding RowBackground}" />
+                                                        <Style.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource UiHover}" />
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter Property="Background" Value="{DynamicResource UiRowSelectedBg}" />
+                                                            </DataTrigger>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding IsSelected}" Value="True" />
+                                                                    <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Background" Value="{DynamicResource UiRowSelectedBg}" />
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Left" Width="3" Margin="0,2,8,2"
+                                                            CornerRadius="0,3,3,0"
+                                                            Background="{Binding SelectAccent}" />
+                                                    <StackPanel>
+                                                        <DockPanel Margin="0,0,0,4">
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding UpdatedText}"
+                                                                       FontSize="10.5" VerticalAlignment="Center" Margin="8,0,0,0"
+                                                                       Foreground="{DynamicResource UiTextFaint}" />
+                                                            <TextBlock Text="{Binding RepoNumberText}" FontSize="11"
+                                                                       FontFamily="{StaticResource UiMono}"
+                                                                       Foreground="{DynamicResource UiAccent}"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </DockPanel>
+                                                        <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold"
+                                                                   LineHeight="18" LineStackingStrategy="BlockLineHeight"
+                                                                   TextWrapping="Wrap" MaxHeight="36"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource UiText}" />
+                                                        <ItemsControl ItemsSource="{Binding LinkedPrs}" Margin="0,5,0,0"
+                                                                      Visibility="{Binding HasLinkedPrs, Converter={StaticResource BoolToVis}}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate>
+                                                                    <WrapPanel />
+                                                                </ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Button Tag="{Binding Url}" Click="OpenIssue_Click"
+                                                                            Background="{DynamicResource UiAccentSoft}"
+                                                                            BorderThickness="0" Padding="6,1" Margin="0,0,6,2"
+                                                                            Cursor="Hand" Focusable="False">
+                                                                        <Button.Template>
+                                                                            <ControlTemplate TargetType="Button">
+                                                                                <Border Background="{TemplateBinding Background}"
+                                                                                        CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                                                                    <TextBlock Text="{Binding Label}" FontSize="10.5"
+                                                                                               FontFamily="{StaticResource UiMono}"
+                                                                                               Foreground="{DynamicResource UiOnAccentSoft}" />
+                                                                                </Border>
+                                                                            </ControlTemplate>
+                                                                        </Button.Template>
+                                                                    </Button>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
                                                     </StackPanel>
                                                 </DockPanel>
-                                                <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold"
-                                                           LineHeight="19" LineStackingStrategy="BlockLineHeight"
-                                                           TextWrapping="Wrap" Foreground="{DynamicResource UiText}" />
-                                                <WrapPanel Margin="0,6,0,0">
-                                                    <Border Background="{Binding StatusSoft}" CornerRadius="8"
-                                                            Padding="6,1" Margin="0,0,6,0">
-                                                        <TextBlock Text="{Binding StatusText}" FontSize="10.5"
-                                                                   Foreground="{Binding StatusBrush}" />
-                                                    </Border>
-                                                    <ItemsControl ItemsSource="{Binding LinkedPrs}">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <WrapPanel />
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <Border Background="{DynamicResource UiAccentSoft}" CornerRadius="8"
-                                                                        Padding="6,1" Margin="0,0,6,0">
-                                                                    <TextBlock Text="{Binding}" FontSize="10.5"
-                                                                               FontFamily="{StaticResource UiMono}"
-                                                                               Foreground="{DynamicResource UiOnAccentSoft}" />
-                                                                </Border>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                </WrapPanel>
-                                                <Border Background="{DynamicResource UiTonal}" CornerRadius="8"
-                                                        Padding="10,7" Margin="0,8,0,0"
-                                                        Visibility="{Binding HasConclusion, Converter={StaticResource BoolToVis}}">
-                                                    <TextBlock Text="{Binding Conclusion}" FontSize="11.5"
-                                                               TextWrapping="Wrap" MaxHeight="40"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource UiTextMuted}" />
-                                                </Border>
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
                 </DockPanel>
+
+                <GridSplitter Grid.Column="3" Style="{StaticResource UiGridSplitter}" />
+
+                <Border Grid.Column="4" Background="{DynamicResource UiCard}" CornerRadius="14"
+                        BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.06"
+                                          Direction="270" Color="{DynamicResource UiShadowColor}" />
+                    </Border.Effect>
+                    <DockPanel x:Name="IssueDetailClip" Tag="13" SizeChanged="RoundedClip_SizeChanged">
+                        <Grid>
+                            <TextBlock Text="{Binding DetailEmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource UiTextFaint}" FontSize="13"
+                                       Visibility="{Binding ShowColumnEmpty, Converter={StaticResource BoolToVis}}" />
+                            <DockPanel Visibility="{Binding HasSelectedIssue, Converter={StaticResource BoolToVis}}">
+                                <Border DockPanel.Dock="Top" Padding="16,14,14,12"
+                                        BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="在 GitHub 打开 ↗"
+                                                Style="{StaticResource UiTonalButton}"
+                                                Tag="{Binding SelectedIssue.Url}" Click="OpenIssue_Click"
+                                                VerticalAlignment="Top" Margin="10,0,0,0" Padding="12,6" FontSize="12" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SelectedIssue.Title}" FontSize="18" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" LineHeight="24" LineStackingStrategy="BlockLineHeight"
+                                                       Foreground="{DynamicResource UiText}" />
+                                            <WrapPanel Margin="0,8,0,0">
+                                                <Border Background="{DynamicResource UiTonal}" CornerRadius="8"
+                                                        Padding="7,2" Margin="0,0,6,4" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding SelectedIssue.RepoNumberText}"
+                                                               FontFamily="{StaticResource UiMono}" FontSize="11.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource UiAccent}" />
+                                                </Border>
+                                                <Border Background="{Binding SelectedIssue.StatusSoft}" CornerRadius="8"
+                                                        Padding="8,2" Margin="0,0,6,4" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding SelectedIssue.StatusText}" FontSize="11"
+                                                               Foreground="{Binding SelectedIssue.StatusBrush}" />
+                                                </Border>
+                                                <ItemsControl ItemsSource="{Binding SelectedIssue.Labels}"
+                                                              Visibility="{Binding SelectedIssue.HasLabels, Converter={StaticResource BoolToVis}}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Background="{DynamicResource UiTonal}" CornerRadius="8"
+                                                                    Padding="7,2" Margin="0,0,6,4">
+                                                                <TextBlock Text="{Binding}" FontSize="11"
+                                                                           Foreground="{DynamicResource UiTextMuted}" />
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </WrapPanel>
+                                            <WrapPanel Margin="0,4,0,0">
+                                                <TextBlock Text="{Binding SelectedIssue.AssigneesText, StringFormat=负责人 {0}}"
+                                                           FontSize="11.5" Margin="0,0,12,4"
+                                                           Foreground="{DynamicResource UiTextMuted}"
+                                                           Visibility="{Binding SelectedIssue.HasAssignees, Converter={StaticResource BoolToVis}}" />
+                                                <ItemsControl ItemsSource="{Binding SelectedIssue.LinkedPrs}"
+                                                              Visibility="{Binding SelectedIssue.HasLinkedPrs, Converter={StaticResource BoolToVis}}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <WrapPanel />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Button Tag="{Binding Url}" Click="OpenIssue_Click"
+                                                                    Background="{DynamicResource UiAccentSoft}"
+                                                                    BorderThickness="0" Padding="8,2" Margin="0,0,6,4"
+                                                                    Cursor="Hand" Focusable="False"
+                                                                    ToolTip="在浏览器中打开关联 PR">
+                                                                <Button.Template>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border Background="{TemplateBinding Background}"
+                                                                                CornerRadius="8" Padding="{TemplateBinding Padding}">
+                                                                            <TextBlock Text="{Binding Label}" FontSize="11"
+                                                                                       FontFamily="{StaticResource UiMono}"
+                                                                                       Foreground="{DynamicResource UiOnAccentSoft}" />
+                                                                        </Border>
+                                                                    </ControlTemplate>
+                                                                </Button.Template>
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </WrapPanel>
+                                            <TextBlock Margin="0,4,0,0" FontSize="11"
+                                                       Foreground="{DynamicResource UiTextFaint}">
+                                                <Run Text="创建 " />
+                                                <Run Text="{Binding SelectedIssue.CreatedDetailText, Mode=OneWay}" />
+                                                <Run Text="  ·  更新 " />
+                                                <Run Text="{Binding SelectedIssue.UpdatedDetailText, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Grid>
+                                    <TextBlock Text="主楼正文为空" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource UiTextFaint}" FontSize="13"
+                                               Visibility="{Binding ShowBodyEmpty, Converter={StaticResource BoolToVis}}" />
+                                    <RichTextBox x:Name="IssueBodyBox" IsReadOnly="True" IsDocumentEnabled="True"
+                                                 BorderThickness="0" Background="Transparent"
+                                                 Padding="16,12,12,14" VerticalScrollBarVisibility="Auto"
+                                                 HorizontalScrollBarVisibility="Disabled"
+                                                 Focusable="True"
+                                                 Visibility="{Binding HasDetailBody, Converter={StaticResource BoolToVis}}"
+                                                 FontFamily="{StaticResource UiFont}" FontSize="13">
+                                        <FlowDocument PagePadding="0" Background="Transparent"
+                                                      FontFamily="{StaticResource UiFont}" FontSize="13" />
+                                    </RichTextBox>
+                                </Grid>
+                            </DockPanel>
+                        </Grid>
+                    </DockPanel>
+                </Border>
             </Grid>
 
             <Grid Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}">
@@ -539,45 +665,47 @@
 
                 <GridSplitter Grid.Column="3" Style="{StaticResource UiGridSplitter}" />
 
-                <Border Grid.Column="4" Background="{DynamicResource UiTonal}" CornerRadius="14" Padding="6">
-                    <Border Background="{DynamicResource UiLogSurface}" CornerRadius="14"
-                            BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
-                        <DockPanel x:Name="LogCardClip" Tag="13" SizeChanged="RoundedClip_SizeChanged">
-                            <Border DockPanel.Dock="Top" Height="32" Padding="10,0"
-                                    BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="FollowLogButton" Content="跟随" Click="FollowLog_Click"
-                                                ToolTip="开启后新日志自动滚到底部；向上翻阅历史时自动暂停" />
-                                        <Button Content="清空" Style="{StaticResource UiLogAction}" Click="ClearLog_Click" />
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center"
-                                                 Fill="{Binding SelectedService.DotBrush, TargetNullValue={x:Static Brushes.Transparent}}" />
-                                        <TextBlock Text="日志输出" FontWeight="SemiBold" FontSize="12"
-                                                   Foreground="{DynamicResource UiText}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding SelectedService.Name}" Margin="8,0,0,0" FontSize="12"
-                                                   Foreground="{DynamicResource UiTextMuted}" VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding SelectedService.PortLabel}" Margin="4,0,0,0"
-                                                   FontFamily="{StaticResource UiMono}" FontSize="11"
-                                                   Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding LogLineCountText}" Margin="8,0,0,0" FontSize="11"
-                                                   Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <RichTextBox x:Name="LogBox" IsReadOnly="True" BorderThickness="0"
-                                         Background="Transparent" IsDocumentEnabled="False"
-                                         Padding="14,10" VerticalScrollBarVisibility="Auto"
-                                         HorizontalScrollBarVisibility="Disabled"
-                                         Focusable="True"
-                                         FontFamily="{StaticResource MonoFont}" FontSize="11.5">
-                                <FlowDocument PagePadding="0" Background="Transparent"
-                                              FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
-                            </RichTextBox>
-                        </DockPanel>
-                    </Border>
+                <Border Grid.Column="4" Background="{DynamicResource UiCard}" CornerRadius="16"
+                        BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.06"
+                                          Direction="270" Color="{DynamicResource UiShadowColor}" />
+                    </Border.Effect>
+                    <DockPanel x:Name="LogCardClip" Tag="15" SizeChanged="RoundedClip_SizeChanged">
+                        <Border DockPanel.Dock="Top" Height="32" Padding="10,0"
+                                BorderBrush="{DynamicResource UiHairline}" BorderThickness="0,0,0,1">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="FollowLogButton" Content="跟随" Click="FollowLog_Click"
+                                            ToolTip="开启后新日志自动滚到底部；向上翻阅历史时自动暂停" />
+                                    <Button Content="清空" Style="{StaticResource UiLogAction}" Click="ClearLog_Click" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center"
+                                             Fill="{Binding SelectedService.DotBrush, TargetNullValue={x:Static Brushes.Transparent}}" />
+                                    <TextBlock Text="日志输出" FontWeight="SemiBold" FontSize="12"
+                                               Foreground="{DynamicResource UiText}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding SelectedService.Name}" Margin="8,0,0,0" FontSize="12"
+                                               Foreground="{DynamicResource UiTextMuted}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding SelectedService.PortLabel}" Margin="4,0,0,0"
+                                               FontFamily="{StaticResource UiMono}" FontSize="11"
+                                               Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding LogLineCountText}" Margin="8,0,0,0" FontSize="11"
+                                               Foreground="{DynamicResource UiTextFaint}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <RichTextBox x:Name="LogBox" IsReadOnly="True" BorderThickness="0"
+                                     Background="Transparent" IsDocumentEnabled="False"
+                                     Padding="14,10" VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Disabled"
+                                     Focusable="True"
+                                     FontFamily="{StaticResource MonoFont}" FontSize="11.5">
+                            <FlowDocument PagePadding="0" Background="Transparent"
+                                          FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
+                        </RichTextBox>
+                    </DockPanel>
                 </Border>
                 </Grid>
             </Grid>

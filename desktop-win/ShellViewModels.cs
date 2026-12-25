@@ -40,6 +40,9 @@ public sealed class ShellViewModel : INotifyPropertyChanged
     string? _lastSpendCode;
     GatewayBalanceSnapshot? _lastGateway;
     string? _lastGatewayError;
+    string? _selectedIssueId;
+    bool _selectFirstIssue;
+    IssueCardVm? _selectedIssue;
 
     public ObservableCollection<SpendRingVm> Rings { get; } = new();
     public ObservableCollection<string> RepoFilters { get; } = new() { "全部仓库" };
@@ -351,13 +354,61 @@ public sealed class ShellViewModel : INotifyPropertyChanged
             ApplyServices(_lastDefs, _lastInfos, _lastServiceHint);
         foreach (var line in LogLines)
             line.NotifyTheme();
+        foreach (var col in Columns)
+        {
+            foreach (var card in col.AllCards)
+                card.NotifyTheme();
+        }
         RefreshSelectedColumn();
+        Raise(nameof(SelectedIssue));
     }
 
     public void SelectColumn(string key)
     {
+        if (!string.Equals(_selectedColumnKey, key, StringComparison.Ordinal))
+            _selectFirstIssue = true;
         SelectedColumnKey = key;
         ShowBoard = true;
+    }
+
+    public IssueCardVm? SelectedIssue
+    {
+        get => _selectedIssue;
+        private set
+        {
+            if (ReferenceEquals(_selectedIssue, value))
+            {
+                if (_selectedIssue != null) _selectedIssue.IsSelected = true;
+                return;
+            }
+            if (_selectedIssue != null) _selectedIssue.IsSelected = false;
+            _selectedIssue = value;
+            _selectedIssueId = value?.Id;
+            if (_selectedIssue != null) _selectedIssue.IsSelected = true;
+            Raise(nameof(SelectedIssue));
+            Raise(nameof(HasSelectedIssue));
+            Raise(nameof(HasDetailBody));
+            Raise(nameof(ShowColumnEmpty));
+            Raise(nameof(ShowBodyEmpty));
+            Raise(nameof(DetailEmptyHint));
+        }
+    }
+
+    public bool HasSelectedIssue => SelectedIssue != null;
+    public bool HasDetailBody => !string.IsNullOrWhiteSpace(SelectedIssue?.Body);
+    public bool ShowColumnEmpty => SelectedCards.Count == 0;
+    public bool ShowBodyEmpty => HasSelectedIssue && !HasDetailBody;
+    public string DetailEmptyHint => ShowColumnEmpty
+        ? "当前状态没有 Issue"
+        : ShowBodyEmpty ? "主楼正文为空" : "";
+
+    public void SelectIssue(IssueCardVm? card) => SelectedIssue = card;
+
+    public void SelectIssueById(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return;
+        var match = SelectedCards.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.Ordinal));
+        if (match != null) SelectedIssue = match;
     }
 
     void EnsureDefaultColumn()
@@ -390,8 +441,16 @@ public sealed class ShellViewModel : INotifyPropertyChanged
             foreach (var card in current.VisibleCards)
                 SelectedCards.Add(card);
         }
+        IssueCardVm? next = null;
+        if (!_selectFirstIssue && !string.IsNullOrEmpty(_selectedIssueId))
+            next = SelectedCards.FirstOrDefault(c => string.Equals(c.Id, _selectedIssueId, StringComparison.Ordinal));
+        next ??= SelectedCards.FirstOrDefault();
+        _selectFirstIssue = false;
+        SelectedIssue = next;
         Raise(nameof(SelectedColumnTitle));
         Raise(nameof(SelectedColumnCountText));
+        Raise(nameof(ShowColumnEmpty));
+        Raise(nameof(DetailEmptyHint));
     }
 
     void UpdateSyncStatus()
@@ -533,42 +592,115 @@ public sealed class BoardColumnVm : INotifyPropertyChanged
     void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-public sealed class IssueCardVm
+public sealed class LinkedPrVm
 {
+    public int Number { get; init; }
+    public string Label => "PR #" + Number;
+    public string Url { get; init; } = "";
+}
+
+public sealed class IssueCardVm : INotifyPropertyChanged
+{
+    bool _isSelected;
+
+    public string Id { get; init; } = "";
     public int Number { get; init; }
     public string Title { get; init; } = "";
     public string RepoName { get; init; } = "";
     public string Url { get; init; } = "";
     public string NumberText => "#" + Number;
+    public string RepoNumberText => RepoName + "  " + NumberText;
     public string StatusText { get; init; } = "";
     public string StatusKey { get; init; } = "backlog";
     public Brush StatusBrush => ThemeBrushes.AccentFor(StatusKey);
     public Brush StatusSoft => ThemeBrushes.SoftFor(StatusKey);
-    public IReadOnlyList<string> LinkedPrs { get; init; } = [];
+    public IReadOnlyList<LinkedPrVm> LinkedPrs { get; init; } = [];
+    public bool HasLinkedPrs => LinkedPrs.Count > 0;
+    public IReadOnlyList<string> Labels { get; init; } = [];
+    public bool HasLabels => Labels.Count > 0;
+    public string AssigneesText { get; init; } = "";
+    public bool HasAssignees => !string.IsNullOrWhiteSpace(AssigneesText);
+    public string Body { get; init; } = "";
+    public bool HasBody => !string.IsNullOrWhiteSpace(Body);
     public string UpdatedText { get; init; } = "";
+    public string CreatedDetailText { get; init; } = "";
+    public string UpdatedDetailText { get; init; } = "";
     public string Conclusion { get; init; } = "";
     public bool HasConclusion => !string.IsNullOrWhiteSpace(Conclusion);
+    public Brush RowBackground => IsSelected ? ThemeBrushes.RowSelectedBg : Brushes.Transparent;
+    public Brush SelectAccent => IsSelected ? ThemeBrushes.Accent : Brushes.Transparent;
 
-    public static IssueCardVm From(BoardIssue row, string columnKey, string columnTitle) => new()
+    public bool IsSelected
     {
-        Number = row.Number,
-        Title = row.Title,
-        RepoName = row.RepoName,
-        Url = row.Url,
-        StatusKey = columnKey,
-        StatusText = columnTitle,
-        LinkedPrs = row.LinkedPRs.Select(n => "PR #" + n).ToList(),
-        UpdatedText = ShortTime(row.UpdatedAt),
-        Conclusion = string.IsNullOrWhiteSpace(row.Conclusion) || row.Conclusion == "（暂无结论）"
-            ? ""
-            : row.Conclusion.Trim(),
-    };
-
-    static string ShortTime(string? iso)
-    {
-        if (string.IsNullOrWhiteSpace(iso) || !DateTime.TryParse(iso, out var d)) return "—";
-        return d.ToLocalTime().ToString("MM-dd HH:mm");
+        get => _isSelected;
+        set
+        {
+            if (_isSelected == value) return;
+            _isSelected = value;
+            Raise(nameof(IsSelected));
+            Raise(nameof(RowBackground));
+            Raise(nameof(SelectAccent));
+        }
     }
+
+    public void NotifyTheme()
+    {
+        Raise(nameof(StatusBrush));
+        Raise(nameof(StatusSoft));
+        Raise(nameof(RowBackground));
+        Raise(nameof(SelectAccent));
+    }
+
+    public static IssueCardVm From(BoardIssue row, string columnKey, string columnTitle)
+    {
+        var owner = string.IsNullOrWhiteSpace(row.Owner) ? "Eris-ZZX" : row.Owner;
+        var slug = string.IsNullOrWhiteSpace(row.RepoSlug) ? row.Repo : row.RepoSlug;
+        return new IssueCardVm
+        {
+            Id = string.IsNullOrWhiteSpace(row.Id) ? $"{row.Repo}#{row.Number}" : row.Id,
+            Number = row.Number,
+            Title = row.Title,
+            RepoName = row.RepoName,
+            Url = row.Url,
+            StatusKey = columnKey,
+            StatusText = columnTitle,
+            LinkedPrs = row.LinkedPRs.Select(n => new LinkedPrVm
+            {
+                Number = n,
+                Url = $"https://github.com/{owner}/{slug}/pull/{n}",
+            }).ToList(),
+            Labels = row.Labels.Where(l => !l.StartsWith("wf:", StringComparison.OrdinalIgnoreCase)).ToList(),
+            AssigneesText = row.Assignees.Count == 0 ? "" : string.Join("、", row.Assignees),
+            Body = row.Body ?? "",
+            UpdatedText = RelativeTime(row.UpdatedAt),
+            CreatedDetailText = AbsoluteTime(row.CreatedAt),
+            UpdatedDetailText = AbsoluteTime(row.UpdatedAt),
+            Conclusion = string.IsNullOrWhiteSpace(row.Conclusion) || row.Conclusion == "（暂无结论）"
+                ? ""
+                : row.Conclusion.Trim(),
+        };
+    }
+
+    static string RelativeTime(string? iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso) || !DateTime.TryParse(iso, out var parsed)) return "—";
+        var local = parsed.ToLocalTime();
+        var span = DateTime.Now - local;
+        if (span.TotalSeconds < 45) return "刚刚";
+        if (span.TotalMinutes < 60) return Math.Max(1, (int)span.TotalMinutes) + " 分钟前";
+        if (span.TotalHours < 24) return Math.Max(1, (int)span.TotalHours) + " 小时前";
+        if (span.TotalDays < 7) return Math.Max(1, (int)span.TotalDays) + " 天前";
+        return local.ToString("MM-dd HH:mm");
+    }
+
+    static string AbsoluteTime(string? iso)
+    {
+        if (string.IsNullOrWhiteSpace(iso) || !DateTime.TryParse(iso, out var parsed)) return "—";
+        return parsed.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
 public sealed class ServiceCardVm : INotifyPropertyChanged

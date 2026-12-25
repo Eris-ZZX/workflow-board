@@ -78,6 +78,40 @@ public class BoardAggregatorTests
     }
 
     [Fact]
+    public void NormalizeIssue_keeps_body_and_existing_section_fields()
+    {
+        var body = "## 任务\n做三栏\n## 结论\n已完成\n## 数据备注\n无\n## 关联\nsee https://github.com/Eris-ZZX/workflow-board/pull/53";
+        var raw = new GitHubIssueRaw
+        {
+            Number = 54,
+            Title = "detail",
+            State = "open",
+            Labels = ["wf:doing"],
+            Body = body,
+        };
+        var issue = BoardAggregator.NormalizeIssue(
+            new RepoConfig { Id = "qe-workbench", Owner = "Eris-ZZX", Repo = "scq-ai-workbench" }, raw);
+        Assert.Equal(body, issue.Body);
+        Assert.Equal("做三栏", issue.Task);
+        Assert.Equal("已完成", issue.Conclusion);
+        Assert.Equal("无", issue.DataNote);
+        Assert.Contains(53, issue.LinkedPRs);
+        var json = JsonSerializer.Serialize(issue, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal(body, doc.RootElement.GetProperty("body").GetString());
+        Assert.Equal("做三栏", doc.RootElement.GetProperty("task").GetString());
+
+        var huge = new string('x', 70000);
+        var clamped = BoardAggregator.NormalizeIssue(
+            new RepoConfig { Id = "qe-workbench", Owner = "Eris-ZZX", Repo = "scq-ai-workbench" },
+            new GitHubIssueRaw { Number = 1, Title = "big", Body = huge });
+        Assert.NotNull(clamped.Body);
+        Assert.StartsWith(new string('x', 65536), clamped.Body);
+        Assert.Contains("已截断", clamped.Body);
+        Assert.True(clamped.Body!.Length < huge.Length);
+    }
+
+    [Fact]
     public void Multiple_wf_labels_pick_first_column_order()
     {
         var config = ReposConfigLoader.Load(TestSupport.Fixture("repos.test.yaml"));

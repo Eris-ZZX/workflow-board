@@ -44,6 +44,7 @@ public sealed class BoardIssue
     public string? Task { get; set; }
     public string? Conclusion { get; set; }
     public string? DataNote { get; set; }
+    public string? Body { get; set; }
     public List<int> LinkedPRs { get; set; } = new();
 }
 

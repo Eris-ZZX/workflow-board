@@ -29,6 +29,7 @@ public static class BoardAggregator
             Task = MarkdownParser.Clamp(sections.Task, 4000),
             Conclusion = MarkdownParser.Clamp(sections.Conclusion, 8000),
             DataNote = MarkdownParser.Clamp(sections.DataNote, 8000),
+            Body = MarkdownParser.Clamp(issue.Body, 65536),
             LinkedPRs = MarkdownParser.ExtractLinkedPRNumbers(issue.Body),
         };
     }

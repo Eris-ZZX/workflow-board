@@ -17,6 +17,9 @@ public class ThemeKeySymmetryTests
         Assert.Contains("UiPageNavBg", light);
         Assert.Contains("UiPageUrlBg", light);
         Assert.Contains("UiPagePlaceholderBg", light);
+        Assert.Contains("UiMdCodeBg", light);
+        Assert.Contains("UiMdQuoteBg", light);
+        Assert.Contains("UiMdQuoteBar", light);
         Assert.Equal(light.Count, light.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(dark.Count, dark.Distinct(StringComparer.Ordinal).Count());
     }
