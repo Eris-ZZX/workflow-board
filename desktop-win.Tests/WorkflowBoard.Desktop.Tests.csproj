@@ -22,6 +22,7 @@
     <Compile Include="..\desktop-win\ServicePageUrls.cs" Link="ServicePageUrls.cs" />
     <Compile Include="..\desktop-win\ServiceWebViewPaths.cs" Link="ServiceWebViewPaths.cs" />
     <Compile Include="..\desktop-win\ThemeKeyParser.cs" Link="ThemeKeyParser.cs" />
+    <Compile Include="..\desktop-win\IcoFile.cs" Link="IcoFile.cs" />
   </ItemGroup>
 
 </Project>

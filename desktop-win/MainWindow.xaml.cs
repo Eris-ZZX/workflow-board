@@ -72,7 +72,13 @@ public partial class MainWindow : Window
         Closed += (_, _) => DisposeWebViews();
         IsVisibleChanged += (_, _) => SyncWebViewSurface();
         StateChanged += (_, _) => SyncCaptionState();
-        SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        SourceInitialized += (_, _) =>
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            ThemeManager.ApplyChrome(hwnd);
+            WindowChromeHelper.AttachWorkAreaMaximize(this);
+        };
+        AppIcon.Apply(this);
         SyncCaptionState();
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;

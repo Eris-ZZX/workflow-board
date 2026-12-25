@@ -31,6 +31,7 @@ public partial class SecretsWindow : Window
         KeyList.ItemsSource = _keys;
         Loaded += async (_, _) => await LoadSecretsAsync();
         SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        AppIcon.Apply(this);
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
     }

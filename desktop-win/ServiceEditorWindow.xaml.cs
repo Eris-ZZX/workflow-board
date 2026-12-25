@@ -22,6 +22,7 @@ public partial class ServiceEditorWindow : Window
         ServiceList.ItemsSource = _items;
         LoadFromDisk();
         SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
+        AppIcon.Apply(this);
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
     }
