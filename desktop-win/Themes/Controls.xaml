@@ -524,6 +524,8 @@
 
     <Style x:Key="UiScrollBar" TargetType="ScrollBar">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
         <Setter Property="Width" Value="6" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
@@ -541,35 +543,50 @@
                                               CommandTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
                             </Track.DecreaseRepeatButton>
                             <Track.Thumb>
-                                <Thumb x:Name="BarThumb" MinHeight="24" MinWidth="24" Opacity="0.40">
-                                    <Thumb.Template>
-                                        <ControlTemplate TargetType="Thumb">
-                                            <Border x:Name="ThumbBd" CornerRadius="2"
-                                                    Background="{DynamicResource UiScrollThumb}">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Margin" Value="1.5,6,1.5,6" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType=ScrollBar}}"
-                                                                         Value="Horizontal">
-                                                                <Setter Property="Margin" Value="6,1.5,6,1.5" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="ThumbBd" Property="Background"
-                                                            Value="{DynamicResource UiScrollThumbHover}" />
-                                                </Trigger>
-                                                <Trigger Property="IsDragging" Value="True">
-                                                    <Setter TargetName="ThumbBd" Property="Background"
-                                                            Value="{DynamicResource UiScrollThumbHover}" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Thumb.Template>
+                                <Thumb x:Name="BarThumb" Opacity="0.38">
+                                    <Thumb.Style>
+                                        <Style TargetType="Thumb">
+                                            <Setter Property="MinWidth" Value="0" />
+                                            <Setter Property="MinHeight" Value="24" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="Thumb">
+                                                        <Border x:Name="ThumbBd" CornerRadius="2"
+                                                                Background="{DynamicResource UiScrollThumb}">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Margin" Value="1.5,6,1.5,6" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType=ScrollBar}}"
+                                                                                     Value="Horizontal">
+                                                                            <Setter Property="Margin" Value="6,1.5,6,1.5" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="ThumbBd" Property="Background"
+                                                                        Value="{DynamicResource UiScrollThumbHover}" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsDragging" Value="True">
+                                                                <Setter TargetName="ThumbBd" Property="Background"
+                                                                        Value="{DynamicResource UiScrollThumbHover}" />
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Orientation, RelativeSource={RelativeSource AncestorType=ScrollBar}}"
+                                                             Value="Horizontal">
+                                                    <Setter Property="MinWidth" Value="24" />
+                                                    <Setter Property="MinHeight" Value="0" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Thumb.Style>
                                 </Thumb>
                             </Track.Thumb>
                             <Track.IncreaseRepeatButton>
@@ -582,9 +599,6 @@
                         <Trigger Property="Orientation" Value="Vertical">
                             <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="True" />
                         </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="BarThumb" Property="Opacity" Value="0.82" />
-                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -593,6 +607,8 @@
             <Trigger Property="Orientation" Value="Horizontal">
                 <Setter Property="Width" Value="Auto" />
                 <Setter Property="Height" Value="6" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
             </Trigger>
         </Style.Triggers>
     </Style>
@@ -624,6 +640,7 @@
                         <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Grid.Row="0"
                                    AutomationProperties.AutomationId="VerticalScrollBar"
                                    Style="{StaticResource UiScrollBar}"
+                                   MinWidth="0" MinHeight="0" Width="6"
                                    Minimum="0"
                                    Value="{TemplateBinding VerticalOffset}"
                                    Maximum="{TemplateBinding ScrollableHeight}"
@@ -632,6 +649,7 @@
                         <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Column="0" Grid.Row="1"
                                    AutomationProperties.AutomationId="HorizontalScrollBar"
                                    Orientation="Horizontal" Style="{StaticResource UiScrollBar}"
+                                   MinWidth="0" MinHeight="0" Height="6"
                                    Minimum="0"
                                    Value="{TemplateBinding HorizontalOffset}"
                                    Maximum="{TemplateBinding ScrollableWidth}"

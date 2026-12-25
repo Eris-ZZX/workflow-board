@@ -201,7 +201,7 @@
         <Grid>
             <Grid Margin="8,6,8,8"
                   Visibility="{Binding ShowMainChrome, Converter={StaticResource BoolToVis}}">
-            <Grid Visibility="{Binding ShowBoard, Converter={StaticResource BoolToVis}}">
+            <Grid x:Name="BoardPane" Visibility="{Binding ShowBoard, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="156" />
                     <ColumnDefinition Width="8" />
@@ -282,7 +282,7 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </DockPanel>
-                    <Border Background="{DynamicResource UiCard}" CornerRadius="14"
+                    <Border x:Name="IssueListPane" Background="{DynamicResource UiCard}" CornerRadius="14"
                             BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
                         <Grid x:Name="IssueListClip" Tag="13" SizeChanged="RoundedClip_SizeChanged">
                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -407,7 +407,7 @@
 
                 <GridSplitter Grid.Column="3" Style="{StaticResource UiGridSplitter}" />
 
-                <Border Grid.Column="4" Background="{DynamicResource UiCard}" CornerRadius="14"
+                <Border x:Name="IssueDetailPane" Grid.Column="4" Background="{DynamicResource UiCard}" CornerRadius="14"
                         BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.06"
@@ -538,7 +538,7 @@
                 </Border>
             </Grid>
 
-            <Grid Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}">
+            <Grid x:Name="ServicesPane" Visibility="{Binding ShowServices, Converter={StaticResource BoolToVis}}">
                 <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="126" />
@@ -740,7 +740,7 @@
 
                 <GridSplitter Grid.Column="3" Style="{StaticResource UiGridSplitter}" />
 
-                <Border Grid.Column="4" Background="{DynamicResource UiCard}" CornerRadius="16"
+                <Border x:Name="LogPane" Grid.Column="4" Background="{DynamicResource UiCard}" CornerRadius="16"
                         BorderBrush="{DynamicResource UiHairline}" BorderThickness="1">
                     <Border.Effect>
                         <DropShadowEffect BlurRadius="10" ShadowDepth="1" Opacity="0.06"

@@ -32,6 +32,7 @@ public partial class App : Application
         }
 
         ThemeManager.Initialize();
+        UiMotionPlayer.Install();
         _host = new AppHost();
         _main = new MainWindow(_host, HideMainToTray, OpenRepos, OpenSecrets, RefreshAllAsync);
         _edge = new EdgeBarWindow(

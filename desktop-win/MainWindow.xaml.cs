@@ -36,6 +36,15 @@ public partial class MainWindow : Window
     long _lastLogLength = -1;
     readonly List<string> _renderedLog = new();
     bool _programmaticLogScroll;
+    bool _motionReady;
+    bool _mainHiddenOnce;
+    bool _motionShowBoard = true;
+    bool _motionShowPage;
+    string? _motionColumn;
+    string? _motionTypeFilter;
+    bool _motionGroup;
+    string? _motionIssueId;
+    string? _motionServiceKey;
     static readonly Regex LogTimestamp = new(
         @"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -65,13 +74,25 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
+            CaptureMotionBaseline();
+            _motionReady = true;
             _serviceTimer.Start();
             _logTimer.Start();
             await RefreshAsync(force: true);
         };
         Closing += OnClosing;
         Closed += (_, _) => DisposeWebViews();
-        IsVisibleChanged += (_, _) => SyncWebViewSurface();
+        IsVisibleChanged += (_, _) =>
+        {
+            SyncWebViewSurface();
+            if (!IsVisible)
+            {
+                _mainHiddenOnce = true;
+                return;
+            }
+            if (_mainHiddenOnce)
+                UiMotionPlayer.PlayEnter(ChromeRoot, UiMotionKind.Window);
+        };
         StateChanged += (_, _) => SyncCaptionState();
         SourceInitialized += (_, _) =>
         {
@@ -93,12 +114,69 @@ public partial class MainWindow : Window
         {
             if (e.PropertyName is nameof(ShellViewModel.SelectedIssue) or nameof(ShellViewModel.HasDetailBody))
                 RenderIssueBody();
+            HandleMotion(e.PropertyName);
         };
         ClipRounded(ServiceListClip);
         ClipRounded(LogCardClip);
         ClipRounded(IssueListClip);
         ClipRounded(IssueDetailClip);
         RenderIssueBody();
+    }
+
+    void CaptureMotionBaseline()
+    {
+        _motionShowBoard = _vm.ShowBoard;
+        _motionShowPage = _vm.ShowPageChrome;
+        _motionColumn = _vm.SelectedColumnKey;
+        _motionTypeFilter = _vm.TypeFilter;
+        _motionGroup = _vm.GroupByType;
+        _motionIssueId = _vm.SelectedIssue?.Id;
+        _motionServiceKey = _vm.SelectedServiceKey;
+    }
+
+    void HandleMotion(string? propertyName)
+    {
+        if (!_motionReady || string.IsNullOrEmpty(propertyName)) return;
+
+        if (propertyName == nameof(ShellViewModel.ShowBoard) && _vm.ShowBoard != _motionShowBoard)
+        {
+            _motionShowBoard = _vm.ShowBoard;
+            UiMotionPlayer.PlayEnter(_vm.ShowBoard ? BoardPane : ServicesPane, UiMotionKind.View);
+        }
+        else if (propertyName == nameof(ShellViewModel.ShowPageChrome) && _vm.ShowPageChrome != _motionShowPage)
+        {
+            _motionShowPage = _vm.ShowPageChrome;
+            UiMotionPlayer.PlayEnter(_vm.ShowPageChrome ? ServicePageHost : ServicesPane, UiMotionKind.View);
+        }
+        else if (propertyName == nameof(ShellViewModel.SelectedColumnKey)
+                 && !string.Equals(_vm.SelectedColumnKey, _motionColumn, StringComparison.Ordinal))
+        {
+            _motionColumn = _vm.SelectedColumnKey;
+            UiMotionPlayer.PlayEnter(IssueListPane, UiMotionKind.List);
+        }
+        else if (propertyName == nameof(ShellViewModel.TypeFilter)
+                 && !string.Equals(_vm.TypeFilter, _motionTypeFilter, StringComparison.Ordinal))
+        {
+            _motionTypeFilter = _vm.TypeFilter;
+            UiMotionPlayer.PlayEnter(IssueListPane, UiMotionKind.List);
+        }
+        else if (propertyName == nameof(ShellViewModel.GroupByType) && _vm.GroupByType != _motionGroup)
+        {
+            _motionGroup = _vm.GroupByType;
+            UiMotionPlayer.PlayEnter(IssueListPane, UiMotionKind.List);
+        }
+        else if (propertyName == nameof(ShellViewModel.SelectedIssue)
+                 && !string.Equals(_vm.SelectedIssue?.Id, _motionIssueId, StringComparison.Ordinal))
+        {
+            _motionIssueId = _vm.SelectedIssue?.Id;
+            UiMotionPlayer.PlayEnter(IssueDetailPane, UiMotionKind.Detail);
+        }
+        else if (propertyName == nameof(ShellViewModel.SelectedServiceKey)
+                 && !string.Equals(_vm.SelectedServiceKey, _motionServiceKey, StringComparison.OrdinalIgnoreCase))
+        {
+            _motionServiceKey = _vm.SelectedServiceKey;
+            UiMotionPlayer.PlayEnter(LogPane, UiMotionKind.Log);
+        }
     }
 
     void RoundedClip_SizeChanged(object sender, SizeChangedEventArgs e) => ClipRounded(sender as FrameworkElement);
