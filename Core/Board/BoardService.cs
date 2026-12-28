@@ -53,6 +53,18 @@ public sealed class BoardService
         }
     }
 
+    public void ClearMemoryCache()
+    {
+        lock (_gate)
+        {
+            _boardCache = null;
+            _cacheError = null;
+            _boardCacheAt = default;
+            _repoListCache = null;
+            _repoListAt = default;
+        }
+    }
+
     /// <summary>Re-read disk if the file changed (manual edits / hot reload).</summary>
     public BoardConfig ReloadIfChanged()
     {

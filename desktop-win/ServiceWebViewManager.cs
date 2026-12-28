@@ -167,6 +167,42 @@ public sealed class ServiceWebViewManager : IDisposable
         ActiveServiceId = null;
     }
 
+    public CoreWebView2Profile? TryGetProfile()
+    {
+        foreach (var page in _pages.Values)
+        {
+            var profile = page.View.CoreWebView2?.Profile;
+            if (profile != null) return profile;
+        }
+        return null;
+    }
+
+    public async Task<bool> TryClearBrowsingDataAsync(bool includeCookiesAndLogin)
+    {
+        var profile = TryGetProfile();
+        if (profile is null) return false;
+        try
+        {
+            if (includeCookiesAndLogin)
+            {
+                await profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.AllProfile)
+                    .ConfigureAwait(true);
+            }
+            else
+            {
+                await profile.ClearBrowsingDataAsync(
+                        CoreWebView2BrowsingDataKinds.DiskCache
+                        | CoreWebView2BrowsingDataKinds.CacheStorage)
+                    .ConfigureAwait(true);
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public bool CanGoBack => ActivePage?.View.CoreWebView2?.CanGoBack == true;
     public bool CanGoForward => ActivePage?.View.CoreWebView2?.CanGoForward == true;
     public string CurrentUrl =>
