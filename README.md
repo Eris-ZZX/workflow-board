@@ -24,7 +24,7 @@
 
 | 文件 / 位置 | 作用 |
 |-------------|------|
-| `repos.yaml` | 跟踪仓库列表、五列 `wf:*` 定义、`doneClosedDays` |
+| `repos.yaml` | 跟踪仓库列表、六列 `wf:*` 定义、`doneClosedDays` |
 | `services.json` | 本机服务清单（个人路径，已 gitignore，**严禁提交**） |
 | `services.example.json` | `services.json` 脱敏模板 |
 | `.env` | 可选环境变量（已 gitignore；从 `.env.example` 复制） |
@@ -38,6 +38,19 @@
 4. 缺失时给出提示，可在维护弹窗新建或导入
 
 GitHub Token、Cursor 会话、网关 key 优先读 DPAPI 文件；没有该文件时回退 `.env` / 进程环境变量。明文不进日志、界面异常或 CLI 输出。
+
+## 配套使用技能
+
+`skills/` 下的 4 份文档是本仓库的 **配套使用技能（Companion Skills）**，供使用本看板的用户与 AI Agent 导入或参考，**不是**桌面程序的运行依赖。索引与导入方式见 [`skills/README.md`](skills/README.md)。
+
+| 目录 | 名称 | 适用角色 | 说明 |
+|------|------|----------|------|
+| `skills/workflow-board-config/` | workflow-board-config | 使用本看板的用户与配置 Agent | 接入仓库、初始化标签、维护本机服务清单 |
+| `skills/single-se-workflow/` | 单SE开发工作流 | 仅限单 SE 模式 | 单窗口开发、自测、验收与合入 |
+| `skills/tech-expert-workflow/` | 技术专家工作流 | 仅限双窗口技术专家 | 方案、建票、派工与送审 |
+| `skills/review-expert-workflow/` | 审查专家工作流 | 仅限双窗口审查专家 | 审查、打回与按规则合入 |
+
+单 SE 模式与双窗口（技术专家 + 审查专家）模式二选一，不要混用。
 
 ## 构建与自测
 
@@ -185,6 +198,7 @@ pc.bat restart <key或name>
 | `pc.bat` | CLI 兼容入口，透传 `status / list / start / stop / restart` |
 | `services.example.json` | `services.json` 脱敏示例 |
 | `.env.example` | 环境变量模板 |
+| `skills/` | 配套使用技能（非桌面程序运行依赖） |
 
 ## 环境变量
 
