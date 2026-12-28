@@ -1,0 +1,111 @@
+<Window x:Class="WorkflowBoard.CacheCleanupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="磁盘缓存清理"
+        Width="680" SizeToContent="Height"
+        WindowStyle="None" Background="{DynamicResource UiCanvas}"
+        ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        FontFamily="{StaticResource UiFont}" FontSize="13"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.BitmapScalingMode="HighQuality"
+        KeyDown="Window_KeyDown">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="36" ResizeBorderThickness="0"
+                            GlassFrameThickness="1" UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Border Background="{DynamicResource UiCanvas}"
+            BorderBrush="{DynamicResource UiHairline}" BorderThickness="1"
+            CornerRadius="12">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="12" ShadowDepth="1" Opacity="0.08"
+                              Direction="270" Color="{DynamicResource UiShadowColor}" />
+        </Border.Effect>
+        <Grid Margin="14,0,14,12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="36" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" LastChildFill="False"
+                       MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <TextBlock Text="磁盘缓存清理" FontSize="13" FontWeight="SemiBold"
+                           VerticalAlignment="Center" Foreground="{DynamicResource UiText}" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource UiCaptionCloseButton}"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="Close_Click" ToolTip="关闭 (Esc)" Content="×" FontSize="14" />
+                <Button DockPanel.Dock="Right" Content="重新扫描" Style="{StaticResource UiTonalButton}"
+                        FontSize="12" Padding="10,4" Margin="8,0,4,0" VerticalAlignment="Center"
+                        Click="Rescan_Click" />
+                <Border DockPanel.Dock="Right" Background="{DynamicResource UiTonal}"
+                        CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <TextBlock VerticalAlignment="Center" FontSize="12"
+                               Foreground="{DynamicResource UiTextMuted}">
+                        <Run Text="预计可释放 " />
+                        <Run x:Name="TotalSizeText" FontWeight="SemiBold" FontSize="13"
+                             Foreground="{DynamicResource UiText}" Text="—" />
+                    </TextBlock>
+                </Border>
+            </DockPanel>
+
+            <Grid Grid.Row="1" Margin="0,4,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Background="{DynamicResource UiTonal}" CornerRadius="12" Padding="12,10">
+                    <StackPanel>
+                        <CheckBox x:Name="LogsCheck" IsChecked="True" Content="端口服务日志"
+                                  Checked="Selection_Changed" Unchecked="Selection_Changed" />
+                        <TextBlock x:Name="LogsSizeText" Margin="26,6,0,0" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource UiText}" Text="—" />
+                        <TextBlock x:Name="LogsPathText" Margin="26,4,0,0" FontSize="11.5"
+                                   FontFamily="{StaticResource UiMono}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource UiTextMuted}" />
+                        <TextBlock Text="单服务 10 MB 滚存；占用文件自动跳过"
+                                   Margin="26,4,0,0" FontSize="11.5"
+                                   Foreground="{DynamicResource UiTextMuted}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Background="{DynamicResource UiTonal}" CornerRadius="12" Padding="12,10">
+                    <StackPanel>
+                        <CheckBox x:Name="WebViewCheck" IsChecked="True" Content="内嵌浏览器网页缓存"
+                                  Checked="Selection_Changed" Unchecked="Selection_Changed" />
+                        <TextBlock x:Name="WebViewSizeText" Margin="26,6,0,0" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource UiText}" Text="—" />
+                        <TextBlock x:Name="WebViewPathText" Margin="26,4,0,0" FontSize="11.5"
+                                   FontFamily="{StaticResource UiMono}"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource UiTextMuted}" />
+                        <CheckBox x:Name="CookiesCheck" Margin="26,8,0,0"
+                                  Content="同时清除登录态与 Cookie（需重登）"
+                                  ToolTip="将关闭当前内嵌服务页并退出已登录状态"
+                                  Checked="Selection_Changed" Unchecked="Selection_Changed" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <DockPanel Grid.Row="2" LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="关闭" Margin="0,0,8,0"
+                            Style="{StaticResource UiOutlinedButton}" Click="Close_Click" />
+                    <Button x:Name="CleanButton" Content="确认清理"
+                            Style="{StaticResource UiFilledButton}" Click="Clean_Click" IsEnabled="False" />
+                </StackPanel>
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="12"
+                           TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
+                           Foreground="{DynamicResource UiTextMuted}"
+                           Text="仅清理磁盘，不动密钥、配置与内存 Issue 状态" />
+            </DockPanel>
+        </Grid>
+    </Border>
+</Window>

@@ -106,6 +106,7 @@ public sealed class DefaultProcessLauncher : IProcessLauncher
         var logDir = Path.Combine(rootDir, "logs");
         Directory.CreateDirectory(logDir);
         var logFile = Path.Combine(logDir, svc.Key + ".log");
+        LogRetention.RotateIfNeeded(logFile);
 
         try
         {

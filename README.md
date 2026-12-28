@@ -75,6 +75,7 @@ desktop-win\bin\Release\net48\WorkflowBoard.exe
 - 关闭主窗口只隐藏到托盘
 - 托盘「退出」只结束桌面进程，**不停止**本机服务
 - 重开后按端口探测自动接管
+- 端口服务日志按单服务 **10 MB** 滚存（5 MB 活跃日志 + 最多 1 份 `.log.1`）。顶栏清理按钮只打开「磁盘缓存清理」预览弹窗：先扫描并展示日志与 WebView2 的路径、文件数和占用，勾选后点「确认清理」才删除磁盘缓存。不会清理看板 / Issue 内存，不会删除密钥或配置，也不会停止运行中的服务
 
 ## CLI（`pc.bat`）
 
@@ -156,7 +157,7 @@ pc.bat restart <key或name>
 
 - **单一托盘**：打开主窗口、显示/隐藏贴边条、贴左/贴右、立即刷新、切换浅色/深色主题、配置跟踪仓、密钥配置、开机自启、退出
 - **贴边状态条**：40px 窄条，常驻左/右边缘，无任务栏图标；可拖拽，距左右边缘 ≤12px 自动吸附。上半部六态计数轨道，下半部花费圆环。点击某一状态打开主窗口并选中对应列
-- **合并主窗口**：1020×560，Google Material 3 浅色 / 深色可实时切换并写入 `%LocalAppData%\WorkflowBoard\ui-settings.json`。顶栏为分段 Tab、同步状态、微型花费与细线图标。工作流看板为左侧六态轨道 + 右侧卡片列表；端口服务保持三栏面板
+- **合并主窗口**：1020×560，Google Material 3 浅色 / 深色可实时切换并写入 `%LocalAppData%\WorkflowBoard\ui-settings.json`。顶栏为分段 Tab、同步状态、微型花费与细线图标（含磁盘缓存清理预览）。工作流看板为左侧六态轨道 + 右侧卡片列表；端口服务保持三栏面板
 - 密钥写入 `%LocalAppData%\WorkflowBoard\secrets.json`（DPAPI）
 - 开机自启写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\WorkflowBoard`
 

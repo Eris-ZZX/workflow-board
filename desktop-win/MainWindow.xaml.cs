@@ -334,6 +334,20 @@ public partial class MainWindow : Window
         });
     }
 
+    internal void OpenCacheCleanup()
+    {
+        WithWebViewHidden(() =>
+        {
+            var win = new CacheCleanupWindow(
+                _host.ServicesRoot,
+                _webViews.UserDataFolder,
+                _webViews) { Owner = this };
+            win.ShowDialog();
+            if (win.ClosedEmbeddedPages && _vm.ShowServicePage)
+                ReturnToServiceList(keepAlive: false);
+        });
+    }
+
     internal async Task RefreshAsync(bool force)
     {
         try
@@ -469,6 +483,7 @@ public partial class MainWindow : Window
     async void Refresh_Click(object sender, RoutedEventArgs e) => await _refreshAll(true);
     void Repos_Click(object sender, RoutedEventArgs e) => _openRepos();
     void Secrets_Click(object sender, RoutedEventArgs e) => _openSecrets();
+    void Cache_Click(object sender, RoutedEventArgs e) => OpenCacheCleanup();
     void Theme_Click(object sender, RoutedEventArgs e) => ThemeManager.Toggle();
     void BoardTab_Click(object sender, RoutedEventArgs e) => ShowBoardTab();
     void ServicesTab_Click(object sender, RoutedEventArgs e) => ShowServicesTab();
