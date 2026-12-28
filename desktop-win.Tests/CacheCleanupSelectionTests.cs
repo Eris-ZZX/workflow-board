@@ -33,10 +33,14 @@ public class CacheCleanupSelectionTests
         var board = File.ReadAllText(Path.Combine(root, "Core", "Board", "BoardService.cs"));
 
         Assert.Contains("Title=\"磁盘缓存清理\"", xaml);
-        Assert.Contains("当前勾选预计可释放空间", xaml);
+        Assert.Contains("Width=\"680\"", xaml);
+        Assert.Contains("SizeToContent=\"Height\"", xaml);
+        Assert.Contains("WindowStartupLocation=\"CenterOwner\"", xaml);
+        Assert.Contains("预计可释放", xaml);
         Assert.Contains("重新扫描", xaml);
         Assert.Contains("确认清理", xaml);
-        Assert.Contains("同时清除网页登录态与 Cookie（需重新登录）", xaml);
+        Assert.Contains("同时清除登录态与 Cookie（需重登）", xaml);
+        Assert.Contains("仅清理磁盘，不动密钥、配置与内存 Issue 状态", xaml);
         Assert.DoesNotContain("BoardCheck", xaml);
         Assert.DoesNotContain("看板内存缓存", xaml);
         Assert.DoesNotContain("立即清理", xaml);

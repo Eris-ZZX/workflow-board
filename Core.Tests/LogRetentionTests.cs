@@ -192,7 +192,28 @@ public class LogRetentionTests
             Assert.Equal(LogRetention.ActiveLogLimitBytes, new FileInfo(log + ".1").Length);
             Assert.True(TotalLogBytes(logs) <= LogRetention.MaxTotalBytesPerService + 4096);
         }
-        finally { Directory.Delete(dir, true); }
+        finally { TryDeleteTempDir(dir); }
+    }
+
+    static void TryDeleteTempDir(string dir)
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            try
+            {
+                if (Directory.Exists(dir))
+                    Directory.Delete(dir, true);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(40 * (attempt + 1));
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Thread.Sleep(40 * (attempt + 1));
+            }
+        }
     }
 
     static bool CanLockWithUnixMode() => !OperatingSystem.IsWindows();

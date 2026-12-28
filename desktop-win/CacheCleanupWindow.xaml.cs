@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -15,6 +14,8 @@ namespace WorkflowBoard;
 /// </summary>
 public partial class CacheCleanupWindow : Window
 {
+    const string IdleStatus = "仅清理磁盘，不动密钥、配置与内存 Issue 状态";
+
     readonly string _logsDir;
     readonly string _webViewRoot;
     readonly ServiceWebViewManager _webViews;
@@ -23,9 +24,7 @@ public partial class CacheCleanupWindow : Window
     long _logBytes;
     int _logFiles;
     long _webCacheBytes;
-    int _webCacheFiles;
     long _webTotalBytes;
-    int _webTotalFiles;
 
     public bool ClosedEmbeddedPages { get; private set; }
 
@@ -57,18 +56,19 @@ public partial class CacheCleanupWindow : Window
             _logBytes = logs.TotalBytes;
             _logFiles = logs.FileCount;
             _webCacheBytes = web.Cache.TotalBytes;
-            _webCacheFiles = web.Cache.FileCount;
             _webTotalBytes = web.Total.TotalBytes;
-            _webTotalFiles = web.Total.FileCount;
             _scanned = true;
 
-            LogsPathText.Text = string.IsNullOrEmpty(_logsDir) ? "（未找到日志目录）" : _logsDir;
+            var logsPath = string.IsNullOrEmpty(_logsDir) ? "（未找到日志目录）" : _logsDir;
+            LogsPathText.Text = logsPath;
+            LogsPathText.ToolTip = logsPath;
             LogsSizeText.Text = CacheStorageService.FormatSize(_logBytes) + " · " + _logFiles + " 个文件";
-            WebViewPathText.Text = string.IsNullOrEmpty(_webViewRoot) ? "（未找到 WebView2 目录）" : _webViewRoot;
+
+            var webPath = string.IsNullOrEmpty(_webViewRoot) ? "（未找到 WebView2 目录）" : _webViewRoot;
+            WebViewPathText.Text = webPath;
+            WebViewPathText.ToolTip = webPath;
             WebViewSizeText.Text = "缓存 " + CacheStorageService.FormatSize(_webCacheBytes)
-                + " · " + _webCacheFiles + " 个文件"
-                + " · 目录合计 " + CacheStorageService.FormatSize(_webTotalBytes)
-                + " · " + _webTotalFiles + " 个文件";
+                + "（目录共 " + CacheStorageService.FormatSize(_webTotalBytes) + "）";
             UpdateSelectionUi();
         }
         catch
@@ -118,7 +118,7 @@ public partial class CacheCleanupWindow : Window
             var freed = Math.Max(0, before - after);
             var summary = "已释放 " + CacheStorageService.FormatSize(freed);
             if (locked > 0)
-                summary += "；" + locked + " 个运行中服务日志已安全跳过";
+                summary += "（跳过 " + locked + " 个占用文件）";
             SetStatus(summary);
         }
         catch
@@ -169,8 +169,7 @@ public partial class CacheCleanupWindow : Window
         && WebViewSizeText != null
         && TotalSizeText != null
         && CleanButton != null
-        && StatusText != null
-        && StatusCapsule != null;
+        && StatusText != null;
 
     long CurrentEstimate() =>
         CacheCleanupSelection.EstimateBytes(
@@ -197,35 +196,13 @@ public partial class CacheCleanupWindow : Window
         }
     }
 
-    void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        if (e.Handled) return;
-        var scroll = FindVisualChildren<ScrollViewer>(this).FirstOrDefault();
-        if (scroll is null || scroll.IsMouseOver) return;
-        scroll.ScrollToVerticalOffset(scroll.VerticalOffset - e.Delta);
-        e.Handled = true;
-    }
-
     void SetStatus(string text, bool error = false)
     {
-        if (StatusText is null || StatusCapsule is null) return;
-        StatusText.Text = text;
-        StatusCapsule.Background = (Brush)FindResource(error ? "UiDangerSoft" : "UiTonal");
+        if (StatusText is null) return;
+        StatusText.Text = string.IsNullOrEmpty(text) ? IdleStatus : text;
+        StatusText.ToolTip = StatusText.Text;
         StatusText.Foreground = (Brush)FindResource(error ? "UiDanger" : "UiTextMuted");
     }
 
     void OnThemeChanged() => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
-
-    static IEnumerable<T> FindVisualChildren<T>(DependencyObject root) where T : DependencyObject
-    {
-        if (root is null) yield break;
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(root, i);
-            if (child is T match) yield return match;
-            foreach (var nested in FindVisualChildren<T>(child))
-                yield return nested;
-        }
-    }
 }
