@@ -10,71 +10,85 @@ using WorkflowBoard.Core.Storage;
 namespace WorkflowBoard;
 
 /// <summary>
-/// Shows local cache usage and clears selected items without touching secrets, config, or running services.
+/// Previews local disk cache usage, then clears only the items the user confirms.
+/// Secrets, settings, board memory, and running services are left untouched.
 /// </summary>
 public partial class CacheCleanupWindow : Window
 {
     readonly string _logsDir;
     readonly string _webViewRoot;
     readonly ServiceWebViewManager _webViews;
-    readonly Func<Task> _clearBoardAndRefresh;
     bool _busy;
+    bool _scanned;
+    long _logBytes;
+    int _logFiles;
+    long _webCacheBytes;
+    int _webCacheFiles;
+    long _webTotalBytes;
+    int _webTotalFiles;
 
     public bool ClosedEmbeddedPages { get; private set; }
 
     public CacheCleanupWindow(
         string servicesRoot,
         string webViewRoot,
-        ServiceWebViewManager webViews,
-        Func<Task> clearBoardAndRefresh)
+        ServiceWebViewManager webViews)
     {
         InitializeComponent();
         _logsDir = Path.Combine(servicesRoot ?? "", "logs");
         _webViewRoot = webViewRoot ?? "";
         _webViews = webViews;
-        _clearBoardAndRefresh = clearBoardAndRefresh;
         SourceInitialized += (_, _) => ThemeManager.ApplyChrome(new WindowInteropHelper(this).Handle);
         AppIcon.Apply(this);
         ThemeManager.Changed += OnThemeChanged;
         Closed += (_, _) => ThemeManager.Changed -= OnThemeChanged;
-        Loaded += (_, _) => Recount();
-        WebViewCheck_Changed(this, new RoutedEventArgs());
+        Loaded += (_, _) => Rescan();
     }
 
-    void Recount_Click(object sender, RoutedEventArgs e) => Recount();
+    void Rescan_Click(object sender, RoutedEventArgs e) => Rescan();
 
-    void Recount()
+    void Rescan()
     {
+        if (!ControlsReady()) return;
         try
         {
             var logs = CacheStorageService.MeasureServiceLogs(_logsDir);
             var web = CacheStorageService.MeasureWebView(_webViewRoot);
-            LogsSizeText.Text = CacheStorageService.FormatSize(logs.TotalBytes) + " · " + logs.FileCount + " 个文件";
-            WebViewSizeText.Text = "缓存 " + CacheStorageService.FormatSize(web.Cache.TotalBytes)
-                + " · 目录合计 " + CacheStorageService.FormatSize(web.Total.TotalBytes);
-            var total = logs.TotalBytes + web.Cache.TotalBytes;
-            TotalSizeText.Text = CacheStorageService.FormatSize(total);
+            _logBytes = logs.TotalBytes;
+            _logFiles = logs.FileCount;
+            _webCacheBytes = web.Cache.TotalBytes;
+            _webCacheFiles = web.Cache.FileCount;
+            _webTotalBytes = web.Total.TotalBytes;
+            _webTotalFiles = web.Total.FileCount;
+            _scanned = true;
+
+            LogsPathText.Text = string.IsNullOrEmpty(_logsDir) ? "（未找到日志目录）" : _logsDir;
+            LogsSizeText.Text = CacheStorageService.FormatSize(_logBytes) + " · " + _logFiles + " 个文件";
+            WebViewPathText.Text = string.IsNullOrEmpty(_webViewRoot) ? "（未找到 WebView2 目录）" : _webViewRoot;
+            WebViewSizeText.Text = "缓存 " + CacheStorageService.FormatSize(_webCacheBytes)
+                + " · " + _webCacheFiles + " 个文件"
+                + " · 目录合计 " + CacheStorageService.FormatSize(_webTotalBytes)
+                + " · " + _webTotalFiles + " 个文件";
+            UpdateSelectionUi();
         }
         catch
         {
-            SetStatus("无法统计当前占用", error: true);
+            SetStatus("无法扫描当前磁盘占用", error: true);
         }
     }
 
     async void Clean_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy) return;
+        if (_busy || !ControlsReady()) return;
+        if (!CacheCleanupSelection.CanConfirm(LogsCheck.IsChecked == true, WebViewCheck.IsChecked == true))
+            return;
+
         _busy = true;
         CleanButton.IsEnabled = false;
         try
         {
-            var beforeLogs = CacheStorageService.MeasureServiceLogs(_logsDir).TotalBytes;
-            var beforeWeb = CacheStorageService.MeasureWebView(_webViewRoot);
-            var before = beforeLogs + beforeWeb.Cache.TotalBytes
-                + (CookiesCheck.IsChecked == true ? Math.Max(0, beforeWeb.Total.TotalBytes - beforeWeb.Cache.TotalBytes) : 0);
-
+            var before = CurrentEstimate();
             var locked = 0;
-            var notes = new List<string>();
 
             if (LogsCheck.IsChecked == true)
             {
@@ -99,23 +113,12 @@ public partial class CacheCleanupWindow : Window
                 }
             }
 
-            if (BoardCheck.IsChecked == true)
-            {
-                try { await _clearBoardAndRefresh().ConfigureAwait(true); }
-                catch { notes.Add("看板刷新未完成"); }
-            }
-
-            Recount();
-            var afterLogs = CacheStorageService.MeasureServiceLogs(_logsDir).TotalBytes;
-            var afterWeb = CacheStorageService.MeasureWebView(_webViewRoot);
-            var after = afterLogs + afterWeb.Cache.TotalBytes
-                + (CookiesCheck.IsChecked == true ? Math.Max(0, afterWeb.Total.TotalBytes - afterWeb.Cache.TotalBytes) : 0);
+            Rescan();
+            var after = CurrentEstimate();
             var freed = Math.Max(0, before - after);
             var summary = "已释放 " + CacheStorageService.FormatSize(freed);
             if (locked > 0)
                 summary += "；" + locked + " 个运行中服务日志已安全跳过";
-            if (notes.Count > 0)
-                summary += "；" + string.Join("，", notes);
             SetStatus(summary);
         }
         catch
@@ -124,17 +127,57 @@ public partial class CacheCleanupWindow : Window
         }
         finally
         {
-            CleanButton.IsEnabled = true;
             _busy = false;
+            UpdateSelectionUi();
         }
     }
 
-    void WebViewCheck_Changed(object sender, RoutedEventArgs e)
+    void Selection_Changed(object sender, RoutedEventArgs e)
     {
-        var enabled = WebViewCheck.IsChecked == true;
-        CookiesCheck.IsEnabled = enabled;
-        if (!enabled) CookiesCheck.IsChecked = false;
+        if (!ControlsReady()) return;
+
+        var webEnabled = WebViewCheck.IsChecked == true;
+        CookiesCheck.IsEnabled = webEnabled;
+        if (!webEnabled && CookiesCheck.IsChecked == true)
+            CookiesCheck.IsChecked = false;
+
+        UpdateSelectionUi();
     }
+
+    void UpdateSelectionUi()
+    {
+        if (!ControlsReady()) return;
+
+        var logsSelected = LogsCheck.IsChecked == true;
+        var webSelected = WebViewCheck.IsChecked == true;
+        var cookiesSelected = webSelected && CookiesCheck.IsChecked == true;
+        var estimate = CacheCleanupSelection.EstimateBytes(
+            logsSelected, webSelected, cookiesSelected,
+            _logBytes, _webCacheBytes, _webTotalBytes);
+
+        TotalSizeText.Text = _scanned ? CacheStorageService.FormatSize(estimate) : "—";
+        CleanButton.IsEnabled = !_busy && _scanned && CacheCleanupSelection.CanConfirm(logsSelected, webSelected);
+    }
+
+    bool ControlsReady() =>
+        LogsCheck != null
+        && WebViewCheck != null
+        && CookiesCheck != null
+        && LogsPathText != null
+        && LogsSizeText != null
+        && WebViewPathText != null
+        && WebViewSizeText != null
+        && TotalSizeText != null
+        && CleanButton != null
+        && StatusText != null
+        && StatusCapsule != null;
+
+    long CurrentEstimate() =>
+        CacheCleanupSelection.EstimateBytes(
+            LogsCheck.IsChecked == true,
+            WebViewCheck.IsChecked == true,
+            WebViewCheck.IsChecked == true && CookiesCheck.IsChecked == true,
+            _logBytes, _webCacheBytes, _webTotalBytes);
 
     void Close_Click(object sender, RoutedEventArgs e) => Close();
 
@@ -165,6 +208,7 @@ public partial class CacheCleanupWindow : Window
 
     void SetStatus(string text, bool error = false)
     {
+        if (StatusText is null || StatusCapsule is null) return;
         StatusText.Text = text;
         StatusCapsule.Background = (Brush)FindResource(error ? "UiDangerSoft" : "UiTonal");
         StatusText.Foreground = (Brush)FindResource(error ? "UiDanger" : "UiTextMuted");

@@ -32,6 +32,7 @@
     <Compile Include="..\desktop-win\UiMotion.cs" Link="UiMotion.cs" />
     <Compile Include="..\desktop-win\UiMotionHostPolicy.cs" Link="UiMotionHostPolicy.cs" />
     <Compile Include="..\desktop-win\ServiceWebViewAppearance.cs" Link="ServiceWebViewAppearance.cs" />
+    <Compile Include="..\desktop-win\CacheCleanupSelection.cs" Link="CacheCleanupSelection.cs" />
     <Compile Include="..\Core\Compat.cs" Link="Compat.cs" />
   </ItemGroup>
 

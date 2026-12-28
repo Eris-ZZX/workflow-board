@@ -341,12 +341,7 @@ public partial class MainWindow : Window
             var win = new CacheCleanupWindow(
                 _host.ServicesRoot,
                 _webViews.UserDataFolder,
-                _webViews,
-                async () =>
-                {
-                    _host.Board.ClearMemoryCache();
-                    await RefreshAsync(true);
-                }) { Owner = this };
+                _webViews) { Owner = this };
             win.ShowDialog();
             if (win.ClosedEmbeddedPages && _vm.ShowServicePage)
                 ReturnToServiceList(keepAlive: false);
