@@ -14,6 +14,8 @@ public sealed class ServiceDef
     public string StopCmd { get; set; } = "";
     public Dictionary<string, string> Env { get; set; } = new(StringComparer.Ordinal);
     public List<string> Deps { get; set; } = new();
+    /// <summary>Optional start timeout override in seconds. 0 means estimate from the command.</summary>
+    public int StartTimeoutSec { get; set; }
 }
 
 public sealed class ServiceInfo

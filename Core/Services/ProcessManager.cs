@@ -99,7 +99,21 @@ public sealed class ProcessManager
 public sealed class DefaultProcessLauncher : IProcessLauncher
 {
     readonly IPortTable _ports;
-    public DefaultProcessLauncher(IPortTable ports) => _ports = ports;
+    readonly int _stopWaitTimeoutMs;
+    readonly int _stopPollIntervalMs;
+    readonly Action<int> _sleep;
+
+    public DefaultProcessLauncher(
+        IPortTable ports,
+        int stopWaitTimeoutMs = 10000,
+        int stopPollIntervalMs = 200,
+        Action<int>? sleep = null)
+    {
+        _ports = ports;
+        _stopWaitTimeoutMs = stopWaitTimeoutMs < 0 ? 0 : stopWaitTimeoutMs;
+        _stopPollIntervalMs = stopPollIntervalMs <= 0 ? 200 : stopPollIntervalMs;
+        _sleep = sleep ?? Thread.Sleep;
+    }
 
     public int Start(ServiceDef svc, string rootDir)
     {
@@ -192,16 +206,33 @@ public sealed class DefaultProcessLauncher : IProcessLauncher
         if (ownedPid > 0) KillTree(ownedPid);
 
         if (svc.Port > 0)
-        {
-            for (var i = 0; i < 3; i++)
-            {
-                var pid = ports.PidOf(svc.Port);
-                if (pid <= 0) break;
-                KillTree(pid);
-                Thread.Sleep(400);
-            }
-        }
+            WaitForPortRelease(svc.Port, ports);
         _ = rootDir;
+    }
+
+    void WaitForPortRelease(int port, IPortTable ports)
+    {
+        var waited = 0;
+        var lastPid = 0;
+        var polls = 0;
+        while (true)
+        {
+            var pid = ports.PidOf(port);
+            if (pid <= 0) return;
+
+            polls++;
+            if (lastPid == 0 || pid != lastPid || polls > 1)
+                KillTree(pid);
+            lastPid = pid;
+
+            if (waited >= _stopWaitTimeoutMs) return;
+            var step = _stopPollIntervalMs;
+            if (waited + step > _stopWaitTimeoutMs)
+                step = _stopWaitTimeoutMs - waited;
+            if (step <= 0) return;
+            _sleep(step);
+            waited += step;
+        }
     }
 
     public bool IsAlive(int pid)
