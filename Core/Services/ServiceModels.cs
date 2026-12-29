@@ -65,4 +65,7 @@ public interface IProcessLauncher
     void Stop(ServiceDef svc, string rootDir, int ownedPid, IPortTable ports);
     bool IsAlive(int pid);
     void KillTree(int pid);
+    bool TryGetExitCode(int pid, out int exitCode);
+    void ForgetProcess(int pid);
+    void ReleaseTrackedProcesses();
 }

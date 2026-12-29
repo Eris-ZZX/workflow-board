@@ -99,6 +99,13 @@ public sealed class ServiceRuntime
         {
             info.Status = "starting";
             info.StartTimeout = mark.Timeout;
+            if (_processes.TryGetExitCode(svc.Key, out var exitCode) && exitCode != 0)
+            {
+                info.Status = "failed";
+                info.FailReason = "进程提前退出（退出码 " + exitCode + "）";
+                _marks.Fail(_rootDir, svc.Key, info.FailReason);
+                return info;
+            }
             if (DateTime.TryParse(mark.StartedAt, out var started) && mark.Timeout > 0
                 && (DateTime.Now - started).TotalSeconds > mark.Timeout)
             {

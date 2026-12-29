@@ -153,6 +153,103 @@ public class ServiceRestartTimeoutTests
         finally { Directory.Delete(dir, true); }
     }
 
+    [Fact]
+    public async Task Stop_waits_until_log_file_lock_is_released()
+    {
+        var dir = TestSupport.TempDir();
+        try
+        {
+            var logs = Path.Combine(dir, "logs");
+            Directory.CreateDirectory(logs);
+            var logFile = Path.Combine(logs, "web.log");
+            File.WriteAllText(logFile, "old wrapper still writing");
+
+            var ports = new MapPortTable();
+            var launcher = new DefaultProcessLauncher(
+                ports,
+                stopWaitTimeoutMs: 20,
+                stopPollIntervalMs: 5,
+                sleep: Thread.Sleep,
+                logWaitTimeoutMs: 2000,
+                logPollIntervalMs: 20);
+            var svc = new ServiceDef { Key = "web", Port = 3088, Cmd = "noop" };
+
+            // FileShare.None models an exclusive leftover writer. On Windows, cmd.exe
+            // ">>" uses FileShare.Read, which also blocks the WaitForLogUnlocked probe.
+            using var held = new FileStream(logFile, FileMode.Open, FileAccess.Write, FileShare.None);
+            var stop = Task.Run(() => launcher.Stop(svc, dir, ownedPid: 0, ports));
+            var finishedEarly = await Task.WhenAny(stop, Task.Delay(120)) == stop;
+            Assert.False(finishedEarly, "Stop returned while the previous wrapper still held the log");
+            held.Dispose();
+            await stop.WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Probe_fails_immediately_when_wrapper_exits_nonzero()
+    {
+        var dir = TestSupport.TempDir();
+        try
+        {
+            var cmd = Compat.IsWindows() ? "exit /b 1" : "exit 1";
+            File.WriteAllText(Path.Combine(dir, "services.json"),
+                "[{\"key\":\"web\",\"name\":\"web\",\"port\":3088,\"cmd\":\"" + cmd + "\",\"deps\":[]}]");
+            var ports = new MapPortTable();
+            var launcher = new DefaultProcessLauncher(ports, sleep: _ => { }, logWaitTimeoutMs: 50, logPollIntervalMs: 10);
+            var runtime = new ServiceRuntime(dir, ports, new ProcessManager(ports, launcher));
+            Assert.Equal(1, runtime.StartWithDeps("web"));
+
+            ServiceInfo? info = null;
+            for (var i = 0; i < 40; i++)
+            {
+                info = runtime.Probe(runtime.Find("web")!);
+                if (info.Kind == ServiceKind.Error) break;
+                Thread.Sleep(50);
+            }
+
+            Assert.NotNull(info);
+            Assert.Equal(ServiceKind.Error, info!.Kind);
+            Assert.Contains("进程提前退出（退出码 1）", info.FailReason);
+            Assert.DoesNotContain("启动超时", info.FailReason);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Probe_keeps_starting_when_wrapper_exits_zero_before_port_is_ready()
+    {
+        var dir = TestSupport.TempDir();
+        try
+        {
+            var cmd = Compat.IsWindows() ? "exit /b 0" : "exit 0";
+            File.WriteAllText(Path.Combine(dir, "services.json"),
+                "[{\"key\":\"pg17\",\"name\":\"pg\",\"port\":5432,\"cmd\":\"" + cmd + "\",\"deps\":[]}]");
+            var ports = new MapPortTable();
+            var launcher = new DefaultProcessLauncher(ports, sleep: _ => { }, logWaitTimeoutMs: 50, logPollIntervalMs: 10);
+            var processes = new ProcessManager(ports, launcher);
+            var runtime = new ServiceRuntime(dir, ports, processes);
+            Assert.Equal(1, runtime.StartWithDeps("pg17"));
+
+            var sawExit = false;
+            for (var i = 0; i < 40; i++)
+            {
+                if (processes.TryGetExitCode("pg17", out var code) && code == 0)
+                {
+                    sawExit = true;
+                    break;
+                }
+                Thread.Sleep(50);
+            }
+            Assert.True(sawExit);
+
+            var info = runtime.Probe(runtime.Find("pg17")!);
+            Assert.Equal(ServiceKind.Starting, info.Kind);
+            Assert.True(string.IsNullOrEmpty(info.FailReason));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     sealed class RecordingLauncher : IProcessLauncher
     {
         readonly IPortTable _ports;
@@ -165,6 +262,9 @@ public class ServiceRestartTimeoutTests
         public void Stop(ServiceDef svc, string rootDir, int ownedPid, IPortTable ports) { }
         public bool IsAlive(int pid) => pid > 0;
         public void KillTree(int pid) { }
+        public bool TryGetExitCode(int pid, out int exitCode) { exitCode = 0; return false; }
+        public void ForgetProcess(int pid) { }
+        public void ReleaseTrackedProcesses() { }
     }
 
     sealed class HybridLauncher : IProcessLauncher
@@ -192,6 +292,9 @@ public class ServiceRestartTimeoutTests
 
         public bool IsAlive(int pid) => pid > 0;
         public void KillTree(int pid) => _inner.KillTree(pid);
+        public bool TryGetExitCode(int pid, out int exitCode) { exitCode = 0; return false; }
+        public void ForgetProcess(int pid) { }
+        public void ReleaseTrackedProcesses() { }
     }
 
     sealed class CountdownPortTable : IPortTable
