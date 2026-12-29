@@ -51,6 +51,8 @@ public static class ServiceConfigWriter
             AppendField(sb, "dir", d.Dir, true);
             AppendField(sb, "cmd", d.Cmd, true);
             if (!string.IsNullOrEmpty(d.StopCmd)) AppendField(sb, "stopCmd", d.StopCmd, true);
+            if (d.StartTimeoutSec > 0)
+                sb.AppendLine("    \"startTimeoutSec\": " + d.StartTimeoutSec + ",");
 
             if (d.Env != null && d.Env.Count > 0)
             {

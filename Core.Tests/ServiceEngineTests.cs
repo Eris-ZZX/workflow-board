@@ -152,5 +152,8 @@ public class ServiceEngineTests
         public void Stop(ServiceDef svc, string rootDir, int ownedPid, IPortTable ports) => Stopped.Add(svc.Key);
         public bool IsAlive(int pid) => pid > 0;
         public void KillTree(int pid) { }
+        public bool TryGetExitCode(int pid, out int exitCode) { exitCode = 0; return false; }
+        public void ForgetProcess(int pid) { }
+        public void ReleaseTrackedProcesses() { }
     }
 }

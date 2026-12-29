@@ -99,6 +99,13 @@ public sealed class ServiceRuntime
         {
             info.Status = "starting";
             info.StartTimeout = mark.Timeout;
+            if (_processes.TryGetExitCode(svc.Key, out var exitCode) && exitCode != 0)
+            {
+                info.Status = "failed";
+                info.FailReason = "进程提前退出（退出码 " + exitCode + "）";
+                _marks.Fail(_rootDir, svc.Key, info.FailReason);
+                return info;
+            }
             if (DateTime.TryParse(mark.StartedAt, out var started) && mark.Timeout > 0
                 && (DateTime.Now - started).TotalSeconds > mark.Timeout)
             {
@@ -120,7 +127,22 @@ public sealed class ServiceRuntime
         return defs.Select(Probe).ToList();
     }
 
-    public int StartWithDeps(string key, int timeoutSec = 30)
+    public static int EstimateStartTimeoutSec(ServiceDef svc)
+    {
+        if (svc is null) return 60;
+        if (svc.StartTimeoutSec > 0) return svc.StartTimeoutSec;
+
+        var cmd = svc.Cmd ?? "";
+        if (ContainsAny(cmd, "next", "npm", "pnpm", "vite", "yarn", "powershell", ".ps1", "start-"))
+            return 120;
+        if (ContainsAny(cmd, "postgres", "pg_ctl", "minio"))
+            return 45;
+        if (ContainsAny(cmd, "uvicorn", "python") || cmd.IndexOf("py ", StringComparison.OrdinalIgnoreCase) >= 0)
+            return 45;
+        return 60;
+    }
+
+    public int StartWithDeps(string key, int timeoutSec = 0)
     {
         var defs = Load();
         var order = StartOrder(defs);
@@ -132,22 +154,28 @@ public sealed class ServiceRuntime
         foreach (var svc in order.Where(s => needed.Contains(s.Key)))
         {
             if (_ports.PidOf(svc.Port) > 0) continue;
-            _marks.Begin(_rootDir, svc.Key, timeoutSec);
+            var timeout = timeoutSec > 0 ? timeoutSec : EstimateStartTimeoutSec(svc);
+            _marks.Begin(_rootDir, svc.Key, timeout);
             if (_processes.Start(svc, _rootDir) > 0) started++;
         }
         return started;
     }
 
-    public int RestartWithDeps(string key, int timeoutSec = 30)
+    public int RestartWithDeps(string key, int timeoutSec = 0)
     {
         var target = Find(key);
         if (target is null) return 0;
         _processes.Stop(target, _rootDir);
+        if (target.Port > 0 && _ports.PidOf(target.Port) > 0)
+        {
+            _marks.Fail(_rootDir, target.Key, "停止超时：端口 " + target.Port + " 仍被占用");
+            return 0;
+        }
         _marks.Clear(_rootDir, target.Key);
         return StartWithDeps(target.Key, timeoutSec);
     }
 
-    public int StartAll(int timeoutSec = 30)
+    public int StartAll(int timeoutSec = 0)
     {
         var started = 0;
         foreach (var svc in StartOrder(Load()))
@@ -184,6 +212,16 @@ public sealed class ServiceRuntime
             _processes.Stop(svc, _rootDir);
             _marks.Clear(_rootDir, svc.Key);
         }
+    }
+
+    static bool ContainsAny(string cmd, params string[] tokens)
+    {
+        foreach (var token in tokens)
+        {
+            if (cmd.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+        }
+        return false;
     }
 
     static void CollectDeps(ServiceDef svc, List<ServiceDef> defs, HashSet<string> needed)

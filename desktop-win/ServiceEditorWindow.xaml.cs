@@ -193,6 +193,7 @@ public partial class ServiceEditorWindow : Window
         Dir = s.Dir,
         Cmd = s.Cmd,
         StopCmd = s.StopCmd,
+        StartTimeoutSec = s.StartTimeoutSec,
         Env = new Dictionary<string, string>(s.Env, StringComparer.Ordinal),
         Deps = s.Deps.ToList(),
     };

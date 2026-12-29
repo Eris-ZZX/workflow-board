@@ -48,6 +48,7 @@ public sealed class ServiceConfig
                         Dir = Str(el, "dir"),
                         Cmd = Str(el, "cmd"),
                         StopCmd = Str(el, "stopCmd"),
+                        StartTimeoutSec = Int(el, "startTimeoutSec"),
                     };
                     if (s.Name.Length == 0) s.Name = s.Key;
                     if (el.TryGetProperty("env", out var env) && env.ValueKind == JsonTokKind.Object)
@@ -104,6 +105,7 @@ public sealed class ServiceConfig
             Dir = s.Dir,
             Cmd = s.Cmd,
             StopCmd = s.StopCmd,
+            StartTimeoutSec = s.StartTimeoutSec,
             Env = new Dictionary<string, string>(s.Env, StringComparer.Ordinal),
             Deps = s.Deps.ToList(),
         }).ToList();
