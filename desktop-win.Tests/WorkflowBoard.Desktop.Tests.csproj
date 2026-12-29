@@ -33,6 +33,8 @@
     <Compile Include="..\desktop-win\UiMotionHostPolicy.cs" Link="UiMotionHostPolicy.cs" />
     <Compile Include="..\desktop-win\ServiceWebViewAppearance.cs" Link="ServiceWebViewAppearance.cs" />
     <Compile Include="..\desktop-win\CacheCleanupSelection.cs" Link="CacheCleanupSelection.cs" />
+    <Compile Include="..\desktop-win\ServicePreviewViewport.cs" Link="ServicePreviewViewport.cs" />
+    <Compile Include="..\desktop-win\ServicePreviewControlState.cs" Link="ServicePreviewControlState.cs" />
     <Compile Include="..\Core\Compat.cs" Link="Compat.cs" />
   </ItemGroup>
 

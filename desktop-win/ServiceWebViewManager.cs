@@ -19,7 +19,16 @@ public sealed class ServiceWebViewManager : IDisposable
     readonly SemaphoreSlim _envGate = new(1, 1);
     CoreWebView2Environment? _environment;
     string? _environmentError;
+    string? _desktopUserAgent;
+    string? _touchEmulationHint;
+    bool _mobileViewport;
+    bool _hostStretch = true;
+    double _hostWidth;
+    double _hostHeight;
     bool _disposed;
+
+    public const string MobileUserAgent =
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/122.0.6261.89 Mobile/15E148 Safari/604.1";
 
     public ServiceWebViewManager(Panel host)
     {
@@ -30,6 +39,8 @@ public sealed class ServiceWebViewManager : IDisposable
     public string? EnvironmentError => _environmentError;
     public bool EnvironmentFailed => !string.IsNullOrEmpty(_environmentError);
     public string? ActiveServiceId { get; private set; }
+    public bool IsMobileViewport => _mobileViewport;
+    public string? TouchEmulationHint => _touchEmulationHint;
 
     public event EventHandler? NavigationStateChanged;
     public event EventHandler<string>? OpenExternalRequested;
@@ -75,6 +86,8 @@ public sealed class ServiceWebViewManager : IDisposable
         {
             existing.View.Visibility = Visibility.Visible;
             ApplyCanvasBackground(existing.View);
+            ApplyHostSizeTo(existing.View);
+            await ApplyViewportToPageAsync(existing).ConfigureAwait(true);
             RaiseNavigation();
             FocusActiveView();
             return existing;
@@ -90,6 +103,7 @@ public sealed class ServiceWebViewManager : IDisposable
             DefaultBackgroundColor = CanvasColor(),
         };
         KeyboardNavigation.SetIsTabStop(view, true);
+        ApplyHostSizeTo(view);
         _host.Children.Add(view);
 
         try
@@ -107,6 +121,7 @@ public sealed class ServiceWebViewManager : IDisposable
         var page = new CachedPage(serviceId, initialUrl, view);
         Wire(page);
         _pages[serviceId] = page;
+        await ApplyViewportToPageAsync(page).ConfigureAwait(true);
         if (navigateIfNew)
             SafeNavigate(page, initialUrl);
         RaiseNavigation();
@@ -118,6 +133,28 @@ public sealed class ServiceWebViewManager : IDisposable
     {
         foreach (var page in _pages.Values)
             ApplyCanvasBackground(page.View);
+    }
+
+    public void ApplyHostSize(bool stretch, double width, double height)
+    {
+        _hostStretch = stretch;
+        _hostWidth = width;
+        _hostHeight = height;
+        foreach (var page in _pages.Values)
+            ApplyHostSizeTo(page.View);
+    }
+
+    public async Task SetMobileViewportAsync(bool mobile, bool reloadIfLoaded)
+    {
+        _mobileViewport = mobile;
+        foreach (var page in _pages.Values)
+            await ApplyViewportToPageAsync(page).ConfigureAwait(true);
+
+        if (!reloadIfLoaded) return;
+        var active = ActivePage;
+        if (active?.View.CoreWebView2 is null) return;
+        if (!HasNavigated(active)) return;
+        Reload();
     }
 
     public void FocusActiveView()
@@ -262,6 +299,7 @@ public sealed class ServiceWebViewManager : IDisposable
         core.Settings.IsScriptEnabled = true;
         core.Settings.IsWebMessageEnabled = true;
         core.Settings.IsStatusBarEnabled = false;
+        CaptureDesktopUserAgent(core);
         core.NewWindowRequested += page.NewWindowHandler = (_, e) => OnNewWindowRequested(page, e);
         core.SourceChanged += page.SourceHandler = (_, _) => RaiseNavigation();
         core.HistoryChanged += page.HistoryHandler = (_, _) => RaiseNavigation();
@@ -315,6 +353,86 @@ public sealed class ServiceWebViewManager : IDisposable
         {
             // Bad URLs stay on the current document; the chrome still shows the last good address.
         }
+    }
+
+    async Task ApplyViewportToPageAsync(CachedPage page)
+    {
+        var core = page.View.CoreWebView2;
+        if (core is null) return;
+
+        CaptureDesktopUserAgent(core);
+        try
+        {
+            core.Settings.UserAgent = _mobileViewport
+                ? MobileUserAgent
+                : (_desktopUserAgent ?? core.Settings.UserAgent);
+        }
+        catch (Exception ex)
+        {
+            _touchEmulationHint = "无法切换 User-Agent：" + FriendlyException(ex);
+        }
+
+        var payload = _mobileViewport
+            ? "{\"enabled\":true,\"maxTouchPoints\":5}"
+            : "{\"enabled\":false,\"maxTouchPoints\":1}";
+        try
+        {
+            await core.CallDevToolsProtocolMethodAsync("Emulation.setTouchEmulationEnabled", payload)
+                .ConfigureAwait(true);
+            if (_mobileViewport)
+                _touchEmulationHint = null;
+        }
+        catch (Exception ex)
+        {
+            _touchEmulationHint = _mobileViewport
+                ? "当前 WebView2 不支持触控仿真，已仅切换移动端 User-Agent。" + FriendlyException(ex)
+                : "无法关闭触控仿真：" + FriendlyException(ex);
+        }
+    }
+
+    void CaptureDesktopUserAgent(CoreWebView2 core)
+    {
+        if (!string.IsNullOrEmpty(_desktopUserAgent)) return;
+        try
+        {
+            var current = core.Settings.UserAgent;
+            if (!string.IsNullOrWhiteSpace(current))
+                _desktopUserAgent = current;
+        }
+        catch
+        {
+            // Keep going; restore will fall back to the live setting.
+        }
+    }
+
+    void ApplyHostSizeTo(WebView2 view)
+    {
+        if (_hostStretch)
+        {
+            view.ClearValue(FrameworkElement.WidthProperty);
+            view.ClearValue(FrameworkElement.HeightProperty);
+            view.HorizontalAlignment = HorizontalAlignment.Stretch;
+            view.VerticalAlignment = VerticalAlignment.Stretch;
+            return;
+        }
+
+        view.Width = _hostWidth;
+        view.Height = _hostHeight;
+        view.HorizontalAlignment = HorizontalAlignment.Center;
+        view.VerticalAlignment = VerticalAlignment.Center;
+    }
+
+    static bool HasNavigated(CachedPage page)
+    {
+        var source = page.View.CoreWebView2?.Source ?? page.View.Source?.ToString();
+        return !string.IsNullOrWhiteSpace(source)
+            && !string.Equals(source, "about:blank", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static string FriendlyException(Exception ex)
+    {
+        var message = (ex.Message ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
+        return string.IsNullOrEmpty(message) ? "" : " " + message;
     }
 
     void RaiseNavigation() => NavigationStateChanged?.Invoke(this, EventArgs.Empty);

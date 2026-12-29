@@ -1276,7 +1276,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="14">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="14">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -1291,6 +1294,15 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+    </Style>
+
+    <Style x:Key="UiPageNavButtonOn" TargetType="Button" BasedOn="{StaticResource UiPageNavButton}">
+        <Setter Property="Background" Value="{DynamicResource UiAccentSoft}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiOnAccentSoft}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource UiAccent}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
 
     <Style x:Key="UiPageBackButton" TargetType="Button">
@@ -1342,9 +1354,22 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource UiTonal}" />
                             <Setter Property="Foreground" Value="{DynamicResource UiText}" />
                         </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            <Setter Property="Foreground" Value="{DynamicResource UiTextFaint}" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style x:Key="UiPageServiceButton" TargetType="Button" BasedOn="{StaticResource UiPageTextButton}">
+        <Setter Property="Background" Value="{DynamicResource UiTonal}" />
+        <Setter Property="Foreground" Value="{DynamicResource UiText}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="MinWidth" Value="44" />
+        <Setter Property="Margin" Value="2,0,0,0" />
     </Style>
 </ResourceDictionary>

@@ -1,9 +1,21 @@
 <UserControl x:Class="WorkflowBoard.ServiceWebViewHost"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="{DynamicResource UiCanvas}">
+             Background="{DynamicResource UiCanvas}"
+             SizeChanged="OnViewportSizeChanged">
     <Grid>
-        <Grid x:Name="WebViewHost" />
+        <Border x:Name="PhoneFrame"
+                Background="{DynamicResource UiCanvas}"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                BorderBrush="{DynamicResource UiHairline}"
+                BorderThickness="0"
+                CornerRadius="0"
+                SnapsToDevicePixels="True">
+            <Grid x:Name="WebViewHost"
+                  HorizontalAlignment="Stretch"
+                  VerticalAlignment="Stretch" />
+        </Border>
 
         <Border x:Name="PlaceholderCard" Visibility="Collapsed" IsHitTestVisible="False"
                 Background="{DynamicResource UiPagePlaceholderBg}"

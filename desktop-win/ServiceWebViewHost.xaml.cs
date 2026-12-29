@@ -11,11 +11,13 @@ public partial class ServiceWebViewHost : UserControl
     int _port;
     string _initialUrl = "";
     string _currentUrl = "";
+    bool _mobileViewport;
     PlaceholderKind _placeholder = PlaceholderKind.None;
 
     public ServiceWebViewHost()
     {
         InitializeComponent();
+        ApplyViewportLayout();
     }
 
     public event EventHandler? BackToListRequested;
@@ -33,6 +35,7 @@ public partial class ServiceWebViewHost : UserControl
     public bool NavReady => _placeholder == PlaceholderKind.None && _manager?.ActivePage != null;
     public bool CanGoBack => NavReady && _manager!.CanGoBack;
     public bool CanGoForward => NavReady && _manager!.CanGoForward;
+    public bool IsMobileViewport => _mobileViewport;
 
     public void Attach(ServiceWebViewManager manager)
     {
@@ -44,6 +47,7 @@ public partial class ServiceWebViewHost : UserControl
         _manager = manager;
         _manager.NavigationStateChanged += OnNavigationStateChanged;
         _manager.OpenExternalRequested += OnManagerOpenExternal;
+        ApplyViewportLayout();
     }
 
     public void BindService(string serviceId, string name, int port, string initialUrl)
@@ -57,12 +61,20 @@ public partial class ServiceWebViewHost : UserControl
         RaiseChromeChanged();
     }
 
+    public void SetMobileViewport(bool mobile)
+    {
+        _mobileViewport = mobile;
+        ApplyViewportLayout();
+    }
+
     public void ShowBrowser()
     {
         _placeholder = PlaceholderKind.None;
         PlaceholderCard.Visibility = Visibility.Collapsed;
         PlaceholderCard.IsHitTestVisible = false;
+        PhoneFrame.Visibility = Visibility.Visible;
         WebViewHost.Visibility = Visibility.Visible;
+        ApplyViewportLayout();
         SyncChromeFromManager();
     }
 
@@ -71,23 +83,24 @@ public partial class ServiceWebViewHost : UserControl
         _placeholder = starting ? PlaceholderKind.Starting : PlaceholderKind.NotRunning;
         _serviceName = name;
         _port = port;
+        PhoneFrame.Visibility = Visibility.Collapsed;
         WebViewHost.Visibility = Visibility.Collapsed;
         PlaceholderCard.Visibility = Visibility.Visible;
         PlaceholderCard.IsHitTestVisible = true;
         PlaceholderTitle.Text = starting ? "服务正在启动" : "服务未运行";
         PlaceholderBody.Text = starting
-            ? $"{name}{(port > 0 ? " · :" + port : "")} 正在启动。端口就绪后会自动打开初始页面。"
+            ? $"{name}{(port > 0 ? " · :" + port : "")} 正在启动。端口就绪后会自动打开当前页面。"
             : $"{name}{(port > 0 ? " · :" + port : "")} 当前未运行。启动后即可在软件内打开页面。";
         PlaceholderPrimaryButton.Content = starting ? "正在启动…" : "启动并打开";
         PlaceholderPrimaryButton.IsEnabled = !starting;
         PlaceholderPrimaryButton.Visibility = Visibility.Visible;
-        _currentUrl = _initialUrl;
         RaiseChromeChanged();
     }
 
     public void ShowRuntimeMissing(string message)
     {
         _placeholder = PlaceholderKind.RuntimeMissing;
+        PhoneFrame.Visibility = Visibility.Collapsed;
         WebViewHost.Visibility = Visibility.Collapsed;
         PlaceholderCard.Visibility = Visibility.Visible;
         PlaceholderCard.IsHitTestVisible = true;
@@ -103,6 +116,7 @@ public partial class ServiceWebViewHost : UserControl
 
     public void HideBrowserSurface()
     {
+        PhoneFrame.Visibility = Visibility.Collapsed;
         WebViewHost.Visibility = Visibility.Collapsed;
         _manager?.HideAll();
         RaiseChromeChanged();
@@ -129,6 +143,49 @@ public partial class ServiceWebViewHost : UserControl
         var url = CurrentUrl;
         if (!string.IsNullOrWhiteSpace(url))
             OpenExternalRequested?.Invoke(this, url);
+    }
+
+    void OnViewportSizeChanged(object sender, SizeChangedEventArgs e) => ApplyViewportLayout();
+
+    void ApplyViewportLayout()
+    {
+        if (PhoneFrame is null || WebViewHost is null) return;
+
+        var layout = ServicePreviewViewport.Compute(_mobileViewport, ActualWidth, ActualHeight);
+        if (layout.Stretch || !layout.ShowFrame)
+        {
+            PhoneFrame.ClearValue(WidthProperty);
+            PhoneFrame.ClearValue(HeightProperty);
+            PhoneFrame.HorizontalAlignment = HorizontalAlignment.Stretch;
+            PhoneFrame.VerticalAlignment = VerticalAlignment.Stretch;
+            PhoneFrame.BorderThickness = new Thickness(0);
+            PhoneFrame.CornerRadius = new CornerRadius(0);
+            PhoneFrame.Padding = new Thickness(0);
+            WebViewHost.ClearValue(WidthProperty);
+            WebViewHost.ClearValue(HeightProperty);
+            WebViewHost.HorizontalAlignment = HorizontalAlignment.Stretch;
+            WebViewHost.VerticalAlignment = VerticalAlignment.Stretch;
+            _manager?.ApplyHostSize(stretch: true, 0, 0);
+            return;
+        }
+
+        var frameWidth = layout.Width;
+        var frameHeight = layout.Height;
+        PhoneFrame.Width = frameWidth;
+        PhoneFrame.Height = frameHeight;
+        PhoneFrame.HorizontalAlignment = HorizontalAlignment.Center;
+        PhoneFrame.VerticalAlignment = VerticalAlignment.Center;
+        PhoneFrame.BorderThickness = new Thickness(1);
+        PhoneFrame.CornerRadius = new CornerRadius(18);
+        PhoneFrame.Padding = new Thickness(1);
+
+        var innerWidth = Math.Max(0, frameWidth - 4);
+        var innerHeight = Math.Max(0, frameHeight - 4);
+        WebViewHost.Width = innerWidth;
+        WebViewHost.Height = innerHeight;
+        WebViewHost.HorizontalAlignment = HorizontalAlignment.Center;
+        WebViewHost.VerticalAlignment = VerticalAlignment.Center;
+        _manager?.ApplyHostSize(stretch: false, innerWidth, innerHeight);
     }
 
     void OnNavigationStateChanged(object? sender, EventArgs e) => SyncChromeFromManager();
