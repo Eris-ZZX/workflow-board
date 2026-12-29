@@ -12,38 +12,61 @@ public class ServicePreviewViewportTests
         Assert.False(layout.ShowFrame);
         Assert.Equal(1020, layout.Width);
         Assert.Equal(480, layout.Height);
+        Assert.Equal(1020, layout.FrameWidth);
+        Assert.Equal(480, layout.FrameHeight);
     }
 
     [Fact]
-    public void Tall_window_uses_the_390_by_844_phone_viewport()
+    public void Tall_window_keeps_webview_content_at_390_by_844()
     {
-        var layout = ServicePreviewViewport.Compute(mobile: true, 1020, 900);
+        var layout = ServicePreviewViewport.Compute(mobile: true, 1020, 960);
         Assert.False(layout.Stretch);
         Assert.True(layout.ShowFrame);
-        Assert.Equal(ServicePreviewViewport.MobileWidth, layout.Width);
-        Assert.Equal(ServicePreviewViewport.MobileMaxHeight, layout.Height);
-        Assert.Equal(390, layout.Width);
-        Assert.Equal(844, layout.Height);
+        Assert.Equal(ServicePreviewViewport.MobileWidth, layout.ContentWidth);
+        Assert.Equal(ServicePreviewViewport.MobileMaxHeight, layout.ContentHeight);
+        Assert.Equal(390, layout.ContentWidth);
+        Assert.Equal(844, layout.ContentHeight);
+        Assert.Equal(390 + ServicePreviewViewport.ChromeX, layout.FrameWidth);
+        Assert.Equal(844 + ServicePreviewViewport.ChromeY, layout.FrameHeight);
+        Assert.True(layout.FrameWidth > layout.ContentWidth);
+        Assert.True(layout.FrameHeight > layout.ContentHeight);
     }
 
     [Fact]
-    public void Short_window_fits_remaining_height_inside_the_insets()
+    public void Short_window_fits_the_outer_frame_inside_the_insets()
     {
         var layout = ServicePreviewViewport.Compute(mobile: true, 1020, 500);
         Assert.True(layout.ShowFrame);
-        Assert.Equal(390, layout.Width);
-        Assert.Equal(500 - ServicePreviewViewport.MobileInset * 2, layout.Height);
-        Assert.True(layout.Height < ServicePreviewViewport.MobileMaxHeight);
+        Assert.Equal(390, layout.ContentWidth);
+        Assert.Equal(500 - ServicePreviewViewport.MobileInset * 2, layout.FrameHeight);
+        Assert.Equal(layout.FrameHeight - ServicePreviewViewport.ChromeY, layout.ContentHeight);
+        Assert.True(layout.ContentHeight < ServicePreviewViewport.MobileMaxHeight);
+        Assert.True(layout.FrameHeight + ServicePreviewViewport.MobileInset * 2 <= 500);
     }
 
     [Fact]
-    public void Narrow_window_clamps_width_to_the_available_host()
+    public void Narrow_window_clamps_the_outer_frame_and_keeps_chrome_inside()
     {
         var layout = ServicePreviewViewport.Compute(mobile: true, 360, 700);
         Assert.True(layout.ShowFrame);
-        Assert.Equal(360 - ServicePreviewViewport.MobileInset * 2, layout.Width);
-        Assert.True(layout.Width < ServicePreviewViewport.MobileWidth);
-        Assert.Equal(700 - ServicePreviewViewport.MobileInset * 2, layout.Height);
+        Assert.Equal(360 - ServicePreviewViewport.MobileInset * 2, layout.FrameWidth);
+        Assert.Equal(layout.FrameWidth - ServicePreviewViewport.ChromeX, layout.ContentWidth);
+        Assert.True(layout.ContentWidth < ServicePreviewViewport.MobileWidth);
+        Assert.Equal(700 - ServicePreviewViewport.MobileInset * 2, layout.FrameHeight);
+        Assert.True(layout.FrameWidth + ServicePreviewViewport.MobileInset * 2 <= 360);
+    }
+
+    [Fact]
+    public void Chrome_insets_keep_the_square_webview_inside_the_rounded_corners()
+    {
+        var inset = ServicePreviewViewport.MobileFrameBorder
+            + ServicePreviewViewport.MobilePaddingX
+            + ServicePreviewViewport.MobileInnerBorder;
+        var radius = ServicePreviewViewport.MobileCornerRadius;
+        var cornerClearance = radius * (1 - 1 / Math.Sqrt(2));
+        Assert.True(inset > cornerClearance);
+        Assert.Equal(21, ServicePreviewViewport.ChromeX);
+        Assert.Equal(25, ServicePreviewViewport.ChromeY);
     }
 
     [Fact]
@@ -54,8 +77,10 @@ public class ServicePreviewViewportTests
         Assert.Equal(0, desktop.Height);
 
         var mobile = ServicePreviewViewport.Compute(true, 10, 10);
-        Assert.Equal(0, mobile.Width);
-        Assert.Equal(0, mobile.Height);
+        Assert.Equal(0, mobile.FrameWidth);
+        Assert.Equal(0, mobile.FrameHeight);
+        Assert.Equal(0, mobile.ContentWidth);
+        Assert.Equal(0, mobile.ContentHeight);
         Assert.True(mobile.ShowFrame);
     }
 }

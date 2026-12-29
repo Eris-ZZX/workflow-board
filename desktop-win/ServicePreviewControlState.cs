@@ -51,18 +51,18 @@ public static class ServicePreviewControlState
 
         var primaryTip = operation switch
         {
-            ServicePreviewOperation.Starting => "正在启动当前服务",
-            ServicePreviewOperation.Stopping => "正在停止当前服务",
-            ServicePreviewOperation.Restarting => "正在重启当前服务",
-            _ when starting => "服务正在启动",
-            _ when running => "停止当前服务",
-            _ => "启动当前服务",
+            ServicePreviewOperation.Starting => "启动中…",
+            ServicePreviewOperation.Stopping => "停止中…",
+            ServicePreviewOperation.Restarting => "重启中…",
+            _ when starting => "启动中…",
+            _ when running => "停止服务",
+            _ => "启动服务",
         };
 
         var restartTip = operation == ServicePreviewOperation.Restarting
-            ? "正在重启当前服务"
+            ? "重启中…"
             : restartEnabled
-                ? "重启当前服务"
+                ? "重启服务"
                 : "服务运行中才可重启";
 
         return new ServicePreviewControlSnapshot(

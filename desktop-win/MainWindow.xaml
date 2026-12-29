@@ -164,14 +164,28 @@
                                      VerticalAlignment="Center"
                                      Fill="{DynamicResource UiSvcDotStopped}"
                                      ToolTip="已停止" />
-                            <Button x:Name="PageStartStopButton" Style="{StaticResource UiPageServiceButton}"
-                                    Content="启动" ToolTip="启动当前服务" Click="PageStartStop_Click"
+                            <Button x:Name="PageStartStopButton" Style="{StaticResource UiSvcStartButton}"
+                                    ToolTip="启动服务" Click="PageStartStop_Click"
                                     Margin="6,0,0,0"
-                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
-                            <Button x:Name="PageRestartButton" Style="{StaticResource UiPageServiceButton}"
-                                    Content="重启" ToolTip="服务运行中才可重启" Click="PageRestart_Click"
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Grid>
+                                    <Path x:Name="PageStartIcon" Width="10" Height="10" Stretch="Uniform"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M2,1 L2,11 L11,6 Z" />
+                                    <Path x:Name="PageStopIcon" Width="8" Height="8" Stretch="Uniform"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          Data="M1,1 H9 V9 H1 Z" Visibility="Collapsed" />
+                                </Grid>
+                            </Button>
+                            <Button x:Name="PageRestartButton" Style="{StaticResource UiSvcRestartButton}"
+                                    ToolTip="服务运行中才可重启" Click="PageRestart_Click"
                                     IsEnabled="False"
-                                    shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                                <Path Width="12" Height="12" Stretch="Uniform"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.4" Fill="Transparent"
+                                      Data="M9.6,3.2 A4.2,4.2 0 1 0 10.2,7.2 M9.6,1.4 V3.6 H7.4" />
+                            </Button>
                             <Button x:Name="PageViewportButton" Style="{StaticResource UiPageNavButton}"
                                     ToolTip="切换到移动端视图 (390px)" Click="PageViewport_Click"
                                     Margin="6,0,0,0"

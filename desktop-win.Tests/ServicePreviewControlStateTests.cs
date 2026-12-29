@@ -14,7 +14,8 @@ public class ServicePreviewControlStateTests
         Assert.True(ui.RestartEnabled);
         Assert.True(ui.PrimaryIsStop);
         Assert.Equal(ServicePreviewDotKind.Running, ui.Dot);
-        Assert.Equal("停止当前服务", ui.PrimaryTip);
+        Assert.Equal("停止服务", ui.PrimaryTip);
+        Assert.Equal("重启服务", ui.RestartTip);
     }
 
     [Fact]
@@ -26,7 +27,7 @@ public class ServicePreviewControlStateTests
         Assert.False(ui.RestartEnabled);
         Assert.False(ui.PrimaryIsStop);
         Assert.Equal(ServicePreviewDotKind.Stopped, ui.Dot);
-        Assert.Equal("启动当前服务", ui.PrimaryTip);
+        Assert.Equal("启动服务", ui.PrimaryTip);
     }
 
     [Fact]
@@ -50,8 +51,12 @@ public class ServicePreviewControlStateTests
         Assert.False(ui.PrimaryEnabled);
         Assert.False(ui.RestartEnabled);
         Assert.Equal(ServicePreviewDotKind.Transition, ui.Dot);
+        Assert.Equal(label, ui.PrimaryTip);
         if (operation == ServicePreviewOperation.Restarting)
+        {
             Assert.Equal("重启中…", ui.RestartLabel);
+            Assert.Equal("重启中…", ui.RestartTip);
+        }
     }
 
     [Fact]

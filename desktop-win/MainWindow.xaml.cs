@@ -312,10 +312,14 @@ public partial class MainWindow : Window
         var card = CurrentPageCard();
         var kind = card?.KindKey ?? _previewKind;
         var ui = ServicePreviewControlState.Compute(kind, _previewOperation);
-        PageStartStopButton.Content = ui.PrimaryLabel;
+        var showStopIcon = ui.PrimaryIsStop
+            || _previewOperation is ServicePreviewOperation.Stopping or ServicePreviewOperation.Restarting
+            || (card?.KindKey == "running" && !ui.PrimaryEnabled);
+        PageStartStopButton.Style = (Style)FindResource(showStopIcon ? "UiSvcStopButton" : "UiSvcStartButton");
+        PageStartIcon.Visibility = showStopIcon ? Visibility.Collapsed : Visibility.Visible;
+        PageStopIcon.Visibility = showStopIcon ? Visibility.Visible : Visibility.Collapsed;
         PageStartStopButton.IsEnabled = ui.PrimaryEnabled;
         PageStartStopButton.ToolTip = ui.PrimaryTip;
-        PageRestartButton.Content = ui.RestartLabel;
         PageRestartButton.IsEnabled = ui.RestartEnabled;
         PageRestartButton.ToolTip = ui.RestartTip;
         PageServiceDot.Fill = ui.Dot switch

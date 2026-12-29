@@ -2,13 +2,22 @@ namespace WorkflowBoard;
 
 /// <summary>
 /// Pure layout math for the embedded service preview: desktop fill versus a
-/// centered 390×844 phone viewport that shrinks to the remaining host size.
+/// centered phone viewport whose WebView2 content stays 390×844 while the
+/// outer frame adds border, padding, and the square inner stroke.
 /// </summary>
 public static class ServicePreviewViewport
 {
     public const double MobileWidth = 390;
     public const double MobileMaxHeight = 844;
     public const double MobileInset = 12;
+    public const double MobileFrameBorder = 1.5;
+    public const double MobilePaddingX = 8;
+    public const double MobilePaddingY = 10;
+    public const double MobileInnerBorder = 1;
+    public const double MobileCornerRadius = 20;
+
+    public static double ChromeX => (MobileFrameBorder + MobilePaddingX + MobileInnerBorder) * 2;
+    public static double ChromeY => (MobileFrameBorder + MobilePaddingY + MobileInnerBorder) * 2;
 
     public static ServicePreviewViewportLayout Compute(bool mobile, double containerWidth, double containerHeight)
     {
@@ -19,19 +28,27 @@ public static class ServicePreviewViewport
             return new ServicePreviewViewportLayout(
                 stretch: true,
                 showFrame: false,
-                width: width,
-                height: height);
+                frameWidth: width,
+                frameHeight: height,
+                contentWidth: width,
+                contentHeight: height);
         }
 
-        var innerWidth = Math.Max(0, width - MobileInset * 2);
-        var innerHeight = Math.Max(0, height - MobileInset * 2);
-        var targetWidth = innerWidth <= 0 ? 0 : Math.Min(MobileWidth, innerWidth);
-        var targetHeight = innerHeight <= 0 ? 0 : Math.Min(MobileMaxHeight, innerHeight);
+        var availableWidth = Math.Max(0, width - MobileInset * 2);
+        var availableHeight = Math.Max(0, height - MobileInset * 2);
+        var maxFrameWidth = MobileWidth + ChromeX;
+        var maxFrameHeight = MobileMaxHeight + ChromeY;
+        var frameWidth = availableWidth <= 0 ? 0 : Math.Min(maxFrameWidth, availableWidth);
+        var frameHeight = availableHeight <= 0 ? 0 : Math.Min(maxFrameHeight, availableHeight);
+        var contentWidth = Math.Max(0, frameWidth - ChromeX);
+        var contentHeight = Math.Max(0, frameHeight - ChromeY);
         return new ServicePreviewViewportLayout(
             stretch: false,
             showFrame: true,
-            width: targetWidth,
-            height: targetHeight);
+            frameWidth: frameWidth,
+            frameHeight: frameHeight,
+            contentWidth: contentWidth,
+            contentHeight: contentHeight);
     }
 
     static double Sanitize(double value) =>
@@ -40,16 +57,28 @@ public static class ServicePreviewViewport
 
 public readonly struct ServicePreviewViewportLayout
 {
-    public ServicePreviewViewportLayout(bool stretch, bool showFrame, double width, double height)
+    public ServicePreviewViewportLayout(
+        bool stretch,
+        bool showFrame,
+        double frameWidth,
+        double frameHeight,
+        double contentWidth,
+        double contentHeight)
     {
         Stretch = stretch;
         ShowFrame = showFrame;
-        Width = width;
-        Height = height;
+        FrameWidth = frameWidth;
+        FrameHeight = frameHeight;
+        ContentWidth = contentWidth;
+        ContentHeight = contentHeight;
     }
 
     public bool Stretch { get; }
     public bool ShowFrame { get; }
-    public double Width { get; }
-    public double Height { get; }
+    public double FrameWidth { get; }
+    public double FrameHeight { get; }
+    public double ContentWidth { get; }
+    public double ContentHeight { get; }
+    public double Width => ContentWidth;
+    public double Height => ContentHeight;
 }

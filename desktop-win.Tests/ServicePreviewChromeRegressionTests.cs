@@ -20,7 +20,24 @@ public class ServicePreviewChromeRegressionTests
         Assert.Contains("shell:WindowChrome.IsHitTestVisibleInChrome=\"True\"", xaml);
 
         Assert.Contains("x:Name=\"PhoneFrame\"", host);
+        Assert.Contains("x:Name=\"PhoneInner\"", host);
         Assert.Contains("x:Name=\"WebViewHost\"", host);
+        Assert.Contains("CornerRadius=\"0\"", host);
+
+        Assert.Contains("M2,1 L2,11 L11,6 Z", xaml);
+        Assert.Contains("M1,1 H9 V9 H1 Z", xaml);
+        Assert.Contains("M9.6,3.2 A4.2,4.2 0 1 0 10.2,7.2 M9.6,1.4 V3.6 H7.4", xaml);
+        Assert.Contains("UiSvcStartButton", xaml);
+        Assert.Contains("UiSvcStopButton", main);
+        Assert.Contains("UiSvcRestartButton", xaml);
+        Assert.DoesNotContain("Content=\"启动\"", xaml);
+        Assert.DoesNotContain("Content=\"重启\"", xaml);
+
+        var hostCode = File.ReadAllText(Path.Combine(root, "desktop-win", "ServiceWebViewHost.xaml.cs"));
+        Assert.Contains("MobileFrameBorder", hostCode);
+        Assert.Contains("MobilePaddingX", hostCode);
+        Assert.Contains("layout.ContentWidth", hostCode);
+        Assert.Contains("layout.FrameWidth", hostCode);
 
         Assert.Contains("Emulation.setTouchEmulationEnabled", manager);
         Assert.Contains("maxTouchPoints", manager);

@@ -149,7 +149,7 @@ public partial class ServiceWebViewHost : UserControl
 
     void ApplyViewportLayout()
     {
-        if (PhoneFrame is null || WebViewHost is null) return;
+        if (PhoneFrame is null || PhoneInner is null || WebViewHost is null) return;
 
         var layout = ServicePreviewViewport.Compute(_mobileViewport, ActualWidth, ActualHeight);
         if (layout.Stretch || !layout.ShowFrame)
@@ -161,6 +161,11 @@ public partial class ServiceWebViewHost : UserControl
             PhoneFrame.BorderThickness = new Thickness(0);
             PhoneFrame.CornerRadius = new CornerRadius(0);
             PhoneFrame.Padding = new Thickness(0);
+            PhoneFrame.SetResourceReference(Border.BackgroundProperty, "UiCanvas");
+            PhoneInner.ClearValue(WidthProperty);
+            PhoneInner.ClearValue(HeightProperty);
+            PhoneInner.BorderThickness = new Thickness(0);
+            PhoneInner.CornerRadius = new CornerRadius(0);
             WebViewHost.ClearValue(WidthProperty);
             WebViewHost.ClearValue(HeightProperty);
             WebViewHost.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -169,23 +174,34 @@ public partial class ServiceWebViewHost : UserControl
             return;
         }
 
-        var frameWidth = layout.Width;
-        var frameHeight = layout.Height;
-        PhoneFrame.Width = frameWidth;
-        PhoneFrame.Height = frameHeight;
+        PhoneFrame.Width = layout.FrameWidth;
+        PhoneFrame.Height = layout.FrameHeight;
         PhoneFrame.HorizontalAlignment = HorizontalAlignment.Center;
         PhoneFrame.VerticalAlignment = VerticalAlignment.Center;
-        PhoneFrame.BorderThickness = new Thickness(1);
-        PhoneFrame.CornerRadius = new CornerRadius(18);
-        PhoneFrame.Padding = new Thickness(1);
+        PhoneFrame.BorderThickness = new Thickness(ServicePreviewViewport.MobileFrameBorder);
+        PhoneFrame.CornerRadius = new CornerRadius(ServicePreviewViewport.MobileCornerRadius);
+        PhoneFrame.Padding = new Thickness(
+            ServicePreviewViewport.MobilePaddingX,
+            ServicePreviewViewport.MobilePaddingY,
+            ServicePreviewViewport.MobilePaddingX,
+            ServicePreviewViewport.MobilePaddingY);
+        PhoneFrame.SetResourceReference(Border.BackgroundProperty, "UiTonal");
+        PhoneFrame.SetResourceReference(Border.BorderBrushProperty, "UiStroke");
 
-        var innerWidth = Math.Max(0, frameWidth - 4);
-        var innerHeight = Math.Max(0, frameHeight - 4);
-        WebViewHost.Width = innerWidth;
-        WebViewHost.Height = innerHeight;
+        var innerWidth = layout.ContentWidth + ServicePreviewViewport.MobileInnerBorder * 2;
+        var innerHeight = layout.ContentHeight + ServicePreviewViewport.MobileInnerBorder * 2;
+        PhoneInner.Width = innerWidth;
+        PhoneInner.Height = innerHeight;
+        PhoneInner.BorderThickness = new Thickness(ServicePreviewViewport.MobileInnerBorder);
+        PhoneInner.CornerRadius = new CornerRadius(0);
+        PhoneInner.SetResourceReference(Border.BorderBrushProperty, "UiStroke");
+        PhoneInner.SetResourceReference(Border.BackgroundProperty, "UiCanvas");
+
+        WebViewHost.Width = layout.ContentWidth;
+        WebViewHost.Height = layout.ContentHeight;
         WebViewHost.HorizontalAlignment = HorizontalAlignment.Center;
         WebViewHost.VerticalAlignment = VerticalAlignment.Center;
-        _manager?.ApplyHostSize(stretch: false, innerWidth, innerHeight);
+        _manager?.ApplyHostSize(stretch: false, layout.ContentWidth, layout.ContentHeight);
     }
 
     void OnNavigationStateChanged(object? sender, EventArgs e) => SyncChromeFromManager();

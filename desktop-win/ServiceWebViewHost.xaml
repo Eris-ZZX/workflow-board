@@ -8,13 +8,20 @@
                 Background="{DynamicResource UiCanvas}"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
-                BorderBrush="{DynamicResource UiHairline}"
+                BorderBrush="{DynamicResource UiStroke}"
                 BorderThickness="0"
                 CornerRadius="0"
                 SnapsToDevicePixels="True">
-            <Grid x:Name="WebViewHost"
-                  HorizontalAlignment="Stretch"
-                  VerticalAlignment="Stretch" />
+            <Border x:Name="PhoneInner"
+                    Background="{DynamicResource UiCanvas}"
+                    BorderBrush="{DynamicResource UiStroke}"
+                    BorderThickness="0"
+                    CornerRadius="0"
+                    SnapsToDevicePixels="True">
+                <Grid x:Name="WebViewHost"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch" />
+            </Border>
         </Border>
 
         <Border x:Name="PlaceholderCard" Visibility="Collapsed" IsHitTestVisible="False"
