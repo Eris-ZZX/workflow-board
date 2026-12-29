@@ -29,6 +29,9 @@ public partial class MainWindow : Window
 
     bool _allowClose;
     bool _waitingToOpenPage;
+    bool _reloadPreviewWhenRunning;
+    ServicePreviewOperation _previewOperation;
+    string _previewKind = "stopped";
     int _pageOpenGate;
     int _serviceGate;
     int _logGate;
@@ -300,6 +303,47 @@ public partial class MainWindow : Window
         PageForwardButton.IsEnabled = ServicePageHost.CanGoForward;
         PageReloadButton.IsEnabled = ServicePageHost.NavReady;
         PageResetButton.IsEnabled = ServicePageHost.NavReady;
+        SyncPreviewControls();
+        SyncViewportButton();
+    }
+
+    void SyncPreviewControls()
+    {
+        var card = CurrentPageCard();
+        var kind = card?.KindKey ?? _previewKind;
+        var ui = ServicePreviewControlState.Compute(kind, _previewOperation);
+        var showStopIcon = ui.PrimaryIsStop
+            || _previewOperation is ServicePreviewOperation.Stopping or ServicePreviewOperation.Restarting
+            || (card?.KindKey == "running" && !ui.PrimaryEnabled);
+        PageStartStopButton.Style = (Style)FindResource(showStopIcon ? "UiSvcStopButton" : "UiSvcStartButton");
+        PageStartIcon.Visibility = showStopIcon ? Visibility.Collapsed : Visibility.Visible;
+        PageStopIcon.Visibility = showStopIcon ? Visibility.Visible : Visibility.Collapsed;
+        PageStartStopButton.IsEnabled = ui.PrimaryEnabled;
+        PageStartStopButton.ToolTip = ui.PrimaryTip;
+        PageRestartButton.IsEnabled = ui.RestartEnabled;
+        PageRestartButton.ToolTip = ui.RestartTip;
+        PageServiceDot.Fill = ui.Dot switch
+        {
+            ServicePreviewDotKind.Running => ThemeBrushes.SvcDotRunning,
+            ServicePreviewDotKind.Transition => ThemeBrushes.SvcDotStarting,
+            _ => ThemeBrushes.SvcDotStopped,
+        };
+        PageServiceDot.ToolTip = ui.Dot switch
+        {
+            ServicePreviewDotKind.Running => "运行中",
+            ServicePreviewDotKind.Transition => ui.PrimaryLabel,
+            _ => "已停止",
+        };
+    }
+
+    void SyncViewportButton()
+    {
+        var mobile = _webViews.IsMobileViewport;
+        PageViewportButton.Style = (Style)FindResource(mobile ? "UiPageNavButtonOn" : "UiPageNavButton");
+        var hint = _webViews.TouchEmulationHint;
+        PageViewportButton.ToolTip = mobile
+            ? (string.IsNullOrWhiteSpace(hint) ? "切回桌面视图" : "切回桌面视图 · " + hint)
+            : "切换到移动端视图 (390px)";
     }
 
     void PageBackToList_Click(object sender, RoutedEventArgs e) => ReturnToServiceList(keepAlive: true);
@@ -309,6 +353,58 @@ public partial class MainWindow : Window
     void PageGoForward_Click(object sender, RoutedEventArgs e) => ServicePageHost.GoForward();
     void PageReload_Click(object sender, RoutedEventArgs e) => ServicePageHost.Reload();
     void PageReset_Click(object sender, RoutedEventArgs e) => ServicePageHost.ResetToInitial();
+
+    void PageStartStop_Click(object sender, RoutedEventArgs e)
+    {
+        var card = CurrentPageCard();
+        if (card is null) return;
+        var ui = ServicePreviewControlState.Compute(card.KindKey, _previewOperation);
+        if (!ui.PrimaryEnabled) return;
+
+        if (ui.PrimaryIsStop)
+        {
+            _previewOperation = ServicePreviewOperation.Stopping;
+            _waitingToOpenPage = false;
+            _reloadPreviewWhenRunning = false;
+            SyncPreviewControls();
+            _host.Services.StopWithDependents(card.Key);
+            RefreshServices();
+            return;
+        }
+
+        BeginPreviewStart(card, restart: false);
+    }
+
+    void PageRestart_Click(object sender, RoutedEventArgs e)
+    {
+        var card = CurrentPageCard();
+        if (card is null) return;
+        var ui = ServicePreviewControlState.Compute(card.KindKey, _previewOperation);
+        if (!ui.RestartEnabled) return;
+        BeginPreviewStart(card, restart: true);
+    }
+
+    async void PageViewport_Click(object sender, RoutedEventArgs e)
+    {
+        var next = !_webViews.IsMobileViewport;
+        ServicePageHost.SetMobileViewport(next);
+        var running = CurrentPageCard()?.KindKey == "running";
+        await _webViews.SetMobileViewportAsync(next, reloadIfLoaded: running).ConfigureAwait(true);
+        SyncViewportButton();
+    }
+
+    void BeginPreviewStart(ServiceCardVm card, bool restart)
+    {
+        _previewOperation = restart ? ServicePreviewOperation.Restarting : ServicePreviewOperation.Starting;
+        _waitingToOpenPage = true;
+        _reloadPreviewWhenRunning = true;
+        SyncPreviewControls();
+        if (restart) _host.Services.RestartWithDeps(card.Key);
+        else _host.Services.StartWithDeps(card.Key);
+        RefreshServices();
+        if (_vm.ShowServicePage)
+            ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: true);
+    }
 
     internal void OpenRepoPicker()
     {
@@ -604,6 +700,7 @@ public partial class MainWindow : Window
             _vm.ShowBoard = false;
             _vm.ShowServicePage = true;
             ServicePageHost.BindService(card.Key, card.Name, card.Port, initial!);
+            _previewKind = card.KindKey;
             SyncChrome();
             await PresentServicePageAsync(card, initial!).ConfigureAwait(true);
         }
@@ -656,6 +753,31 @@ public partial class MainWindow : Window
         _waitingToOpenPage = false;
         ServicePageHost.SyncChromeFromManager();
         _webViews.FocusActiveView();
+        if (_reloadPreviewWhenRunning)
+            ReloadPreviewKeepingUrl();
+    }
+
+    void ReloadPreviewKeepingUrl()
+    {
+        _reloadPreviewWhenRunning = false;
+        var url = ServicePageHost.CurrentUrl;
+        if (_webViews.ActivePage?.View.CoreWebView2 is null)
+        {
+            if (!string.IsNullOrWhiteSpace(url))
+                _webViews.NavigateActive(url);
+            return;
+        }
+
+        var source = _webViews.CurrentUrl;
+        if (string.IsNullOrWhiteSpace(source)
+            || string.Equals(source, "about:blank", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.IsNullOrWhiteSpace(url))
+                _webViews.NavigateActive(url);
+            return;
+        }
+
+        ServicePageHost.Reload();
     }
 
     void SyncOpenServicePage()
@@ -668,17 +790,56 @@ public partial class MainWindow : Window
             return;
         }
         ServicePageHost.BindService(card.Key, card.Name, card.Port, card.PageUrl ?? ServicePageHost.InitialUrl);
-        if (_waitingToOpenPage && card.KindKey == "running")
+        var previousKind = _previewKind;
+        _previewKind = card.KindKey;
+        var reload = ServicePreviewControlState.ShouldReloadWhenRunning(
+            _previewOperation, previousKind, card.KindKey);
+        if (reload) _reloadPreviewWhenRunning = true;
+
+        if ((_waitingToOpenPage || reload) && card.KindKey == "running")
         {
-            _ = PresentServicePageAsync(card, card.PageUrl ?? ServicePageHost.InitialUrl);
+            _previewOperation = ServicePreviewControlState.Settle(_previewOperation, card.KindKey);
+            var resumeUrl = string.IsNullOrWhiteSpace(ServicePageHost.CurrentUrl)
+                ? (card.PageUrl ?? ServicePageHost.InitialUrl)
+                : ServicePageHost.CurrentUrl;
+            _ = PresentServicePageAsync(card, resumeUrl);
+            SyncPageChrome();
             return;
         }
+
+        if (card.KindKey == "starting"
+            || _previewOperation is ServicePreviewOperation.Starting or ServicePreviewOperation.Restarting)
+        {
+            _waitingToOpenPage = true;
+            ServicePageHost.HideBrowserSurface();
+            ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: true);
+            _previewOperation = ServicePreviewControlState.Settle(_previewOperation, card.KindKey);
+            SyncPageChrome();
+            return;
+        }
+
         if (card.KindKey is "stopped" or "error")
         {
             _waitingToOpenPage = false;
+            _reloadPreviewWhenRunning = false;
+            _previewOperation = ServicePreviewControlState.Settle(_previewOperation, card.KindKey);
+            if (_previewOperation == ServicePreviewOperation.Restarting && previousKind == "running")
+            {
+                ServicePageHost.HideBrowserSurface();
+                ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: true);
+                SyncPageChrome();
+                return;
+            }
+            if (_previewOperation == ServicePreviewOperation.Restarting)
+                _previewOperation = ServicePreviewOperation.None;
             ServicePageHost.HideBrowserSurface();
             ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: false);
         }
+        else
+        {
+            _previewOperation = ServicePreviewControlState.Settle(_previewOperation, card.KindKey);
+        }
+        SyncPageChrome();
     }
 
     ServiceCardVm? CurrentPageCard()
@@ -692,16 +853,15 @@ public partial class MainWindow : Window
     {
         var card = CurrentPageCard();
         if (card is null) return;
-        _waitingToOpenPage = true;
-        _host.Services.StartWithDeps(card.Key);
-        RefreshServices();
-        ServicePageHost.ShowNotRunning(card.Name, card.Port, starting: true);
+        BeginPreviewStart(card, restart: false);
     }
 
     void ReturnToServiceList(bool keepAlive)
     {
         var key = ServicePageHost.ServiceId;
         _waitingToOpenPage = false;
+        _reloadPreviewWhenRunning = false;
+        _previewOperation = ServicePreviewOperation.None;
         if (keepAlive) _webViews.HideActiveKeepAlive();
         else if (!string.IsNullOrWhiteSpace(key)) _webViews.DisposeService(key);
         ServicePageHost.HideBrowserSurface();
