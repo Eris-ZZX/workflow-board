@@ -20,9 +20,36 @@
                     CornerRadius="0"
                     SnapsToDevicePixels="True"
                     UseLayoutRounding="True">
-                <Grid x:Name="WebViewHost"
-                      HorizontalAlignment="Stretch"
-                      VerticalAlignment="Stretch" />
+                <Grid x:Name="PhoneScreen">
+                    <Grid.RowDefinitions>
+                        <RowDefinition x:Name="PhoneTopSafeRow" Height="0" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition x:Name="PhoneBottomSafeRow" Height="0" />
+                    </Grid.RowDefinitions>
+                    <Border x:Name="PhoneTopSafe"
+                            Grid.Row="0"
+                            Background="#FFFFFF"
+                            CornerRadius="18,18,0,0"
+                            Visibility="Collapsed"
+                            SnapsToDevicePixels="True" />
+                    <Grid x:Name="WebViewHost"
+                          Grid.Row="1"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch" />
+                    <Border x:Name="PhoneBottomSafe"
+                            Grid.Row="2"
+                            Background="#FFFFFF"
+                            CornerRadius="0,0,18,18"
+                            Visibility="Collapsed"
+                            SnapsToDevicePixels="True">
+                        <Border Width="100"
+                                Height="3.5"
+                                CornerRadius="2"
+                                Background="#CBD5E1"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center" />
+                    </Border>
+                </Grid>
             </Border>
         </Border>
 

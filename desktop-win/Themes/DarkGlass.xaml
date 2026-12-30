@@ -102,7 +102,10 @@
     <SolidColorBrush x:Key="UiTypeFeatFg" Color="#D3E3FD" />
     <SolidColorBrush x:Key="UiTypeChoreBg" Color="#3B2764" />
     <SolidColorBrush x:Key="UiTypeChoreFg" Color="#E8DEF8" />
-    <SolidColorBrush x:Key="UiPhoneOuterRim" Color="#525866" />
-    <SolidColorBrush x:Key="UiPhoneBezelBg" Color="#23262D" />
-    <SolidColorBrush x:Key="UiPhoneInnerRim" Color="#14161A" />
+    <SolidColorBrush x:Key="UiPhoneOuterRim" Color="#64748B" />
+    <LinearGradientBrush x:Key="UiPhoneBezelBg" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#242933" Offset="0" />
+        <GradientStop Color="#161A22" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="UiPhoneInnerRim" Color="#475569" />
 </ResourceDictionary>

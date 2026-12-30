@@ -36,7 +36,6 @@
     <Compile Include="..\desktop-win\ServicePreviewViewport.cs" Link="ServicePreviewViewport.cs" />
     <Compile Include="..\desktop-win\ServicePreviewControlState.cs" Link="ServicePreviewControlState.cs" />
     <Compile Include="..\desktop-win\ServicePreviewEmulation.cs" Link="ServicePreviewEmulation.cs" />
-    <Compile Include="..\desktop-win\NativeWindowRegion.cs" Link="NativeWindowRegion.cs" />
     <Compile Include="..\Core\Compat.cs" Link="Compat.cs" />
   </ItemGroup>
 

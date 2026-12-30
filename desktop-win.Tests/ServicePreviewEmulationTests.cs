@@ -33,9 +33,22 @@ public class ServicePreviewEmulationTests
     }
 
     [Fact]
+    public void Mobile_metrics_use_webview_height_after_safe_areas()
+    {
+        var layout = ServicePreviewViewport.Compute(mobile: true, 1020, 960);
+        var calls = ServicePreviewEmulation.EnableMobileCalls(
+            ServicePreviewEmulation.ViewportPixels(layout.ContentWidth),
+            ServicePreviewEmulation.ViewportPixels(layout.ContentHeight));
+        Assert.Equal(808, layout.ContentHeight);
+        Assert.Equal(
+            "{\"width\":390,\"height\":808,\"deviceScaleFactor\":0,\"mobile\":true}",
+            calls[0].ParametersJson);
+    }
+
+    [Fact]
     public void Viewport_resize_rebuilds_device_metrics_with_the_new_size()
     {
-        var first = ServicePreviewEmulation.ResizeMobileCalls(390, 844);
+        var first = ServicePreviewEmulation.ResizeMobileCalls(390, 808);
         var resized = ServicePreviewEmulation.ResizeMobileCalls(360, 640);
         Assert.Single(first);
         Assert.Single(resized);
