@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
 
 namespace WorkflowBoard;
 
@@ -150,6 +152,8 @@ public partial class ServiceWebViewHost : UserControl
     void ApplyViewportLayout()
     {
         if (PhoneFrame is null || PhoneInner is null || WebViewHost is null) return;
+        if (PhoneTopSafe is null || PhoneBottomSafe is null) return;
+        if (PhoneTopSafeRow is null || PhoneBottomSafeRow is null) return;
 
         var layout = ServicePreviewViewport.Compute(_mobileViewport, ActualWidth, ActualHeight);
         if (layout.Stretch || !layout.ShowFrame)
@@ -161,11 +165,19 @@ public partial class ServiceWebViewHost : UserControl
             PhoneFrame.BorderThickness = new Thickness(0);
             PhoneFrame.CornerRadius = new CornerRadius(0);
             PhoneFrame.Padding = new Thickness(0);
+            PhoneFrame.Effect = null;
             PhoneFrame.SetResourceReference(Border.BackgroundProperty, "UiCanvas");
+            PhoneFrame.SetResourceReference(Border.BorderBrushProperty, "UiPhoneOuterRim");
             PhoneInner.ClearValue(WidthProperty);
             PhoneInner.ClearValue(HeightProperty);
             PhoneInner.BorderThickness = new Thickness(0);
             PhoneInner.CornerRadius = new CornerRadius(0);
+            PhoneInner.SetResourceReference(Border.BackgroundProperty, "UiCanvas");
+            PhoneInner.SetResourceReference(Border.BorderBrushProperty, "UiPhoneInnerRim");
+            PhoneTopSafeRow.Height = new GridLength(0);
+            PhoneBottomSafeRow.Height = new GridLength(0);
+            PhoneTopSafe.Visibility = Visibility.Collapsed;
+            PhoneBottomSafe.Visibility = Visibility.Collapsed;
             WebViewHost.ClearValue(WidthProperty);
             WebViewHost.ClearValue(HeightProperty);
             WebViewHost.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -180,27 +192,38 @@ public partial class ServiceWebViewHost : UserControl
         PhoneFrame.VerticalAlignment = VerticalAlignment.Center;
         PhoneFrame.BorderThickness = new Thickness(ServicePreviewViewport.MobileFrameBorder);
         PhoneFrame.CornerRadius = new CornerRadius(ServicePreviewViewport.MobileCornerRadius);
-        PhoneFrame.Padding = new Thickness(
-            ServicePreviewViewport.MobilePaddingX,
-            ServicePreviewViewport.MobilePaddingY,
-            ServicePreviewViewport.MobilePaddingX,
-            ServicePreviewViewport.MobilePaddingY);
-        PhoneFrame.SetResourceReference(Border.BackgroundProperty, "UiTonal");
-        PhoneFrame.SetResourceReference(Border.BorderBrushProperty, "UiStroke");
+        PhoneFrame.Padding = new Thickness(ServicePreviewViewport.MobileBezel);
+        PhoneFrame.SetResourceReference(Border.BackgroundProperty, "UiPhoneBezelBg");
+        PhoneFrame.SetResourceReference(Border.BorderBrushProperty, "UiPhoneOuterRim");
+        PhoneFrame.Effect = new DropShadowEffect
+        {
+            BlurRadius = 18,
+            ShadowDepth = 4,
+            Opacity = 0.16,
+            Direction = 270,
+            Color = Color.FromRgb(0x1E, 0x22, 0x2B),
+        };
 
-        var innerWidth = layout.ContentWidth + ServicePreviewViewport.MobileInnerBorder * 2;
-        var innerHeight = layout.ContentHeight + ServicePreviewViewport.MobileInnerBorder * 2;
+        var innerWidth = layout.ScreenWidth + ServicePreviewViewport.MobileInnerBorder * 2;
+        var innerHeight = layout.ScreenHeight + ServicePreviewViewport.MobileInnerBorder * 2;
         PhoneInner.Width = innerWidth;
         PhoneInner.Height = innerHeight;
         PhoneInner.BorderThickness = new Thickness(ServicePreviewViewport.MobileInnerBorder);
-        PhoneInner.CornerRadius = new CornerRadius(0);
-        PhoneInner.SetResourceReference(Border.BorderBrushProperty, "UiStroke");
-        PhoneInner.SetResourceReference(Border.BackgroundProperty, "UiCanvas");
+        PhoneInner.CornerRadius = new CornerRadius(ServicePreviewViewport.MobileInnerCornerRadius);
+        PhoneInner.SetResourceReference(Border.BorderBrushProperty, "UiPhoneInnerRim");
+        PhoneInner.Background = Brushes.White;
 
-        WebViewHost.Width = layout.ContentWidth;
-        WebViewHost.Height = layout.ContentHeight;
-        WebViewHost.HorizontalAlignment = HorizontalAlignment.Center;
-        WebViewHost.VerticalAlignment = VerticalAlignment.Center;
+        PhoneTopSafeRow.Height = new GridLength(layout.SafeAreaHeight);
+        PhoneBottomSafeRow.Height = new GridLength(layout.SafeAreaHeight);
+        PhoneTopSafe.Visibility = Visibility.Visible;
+        PhoneBottomSafe.Visibility = Visibility.Visible;
+        PhoneTopSafe.CornerRadius = new CornerRadius(ServicePreviewViewport.ScreenCornerRadius, ServicePreviewViewport.ScreenCornerRadius, 0, 0);
+        PhoneBottomSafe.CornerRadius = new CornerRadius(0, 0, ServicePreviewViewport.ScreenCornerRadius, ServicePreviewViewport.ScreenCornerRadius);
+
+        WebViewHost.ClearValue(WidthProperty);
+        WebViewHost.ClearValue(HeightProperty);
+        WebViewHost.HorizontalAlignment = HorizontalAlignment.Stretch;
+        WebViewHost.VerticalAlignment = VerticalAlignment.Stretch;
         _manager?.ApplyHostSize(stretch: false, layout.ContentWidth, layout.ContentHeight);
     }
 

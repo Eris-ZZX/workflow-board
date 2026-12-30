@@ -22,6 +22,12 @@ public class ServicePreviewChromeRegressionTests
         Assert.Contains("x:Name=\"PhoneFrame\"", host);
         Assert.Contains("x:Name=\"PhoneInner\"", host);
         Assert.Contains("x:Name=\"WebViewHost\"", host);
+        Assert.Contains("x:Name=\"PhoneTopSafe\"", host);
+        Assert.Contains("x:Name=\"PhoneBottomSafe\"", host);
+        Assert.Contains("CornerRadius=\"18,18,0,0\"", host);
+        Assert.Contains("CornerRadius=\"0,0,18,18\"", host);
+        Assert.Contains("Width=\"100\"", host);
+        Assert.Contains("Height=\"3.5\"", host);
         Assert.Contains("CornerRadius=\"0\"", host);
 
         Assert.Contains("M2,1 L2,11 L11,6 Z", xaml);
@@ -35,13 +41,26 @@ public class ServicePreviewChromeRegressionTests
 
         var hostCode = File.ReadAllText(Path.Combine(root, "desktop-win", "ServiceWebViewHost.xaml.cs"));
         Assert.Contains("MobileFrameBorder", hostCode);
-        Assert.Contains("MobilePaddingX", hostCode);
+        Assert.Contains("MobileBezel", hostCode);
         Assert.Contains("layout.ContentWidth", hostCode);
+        Assert.Contains("layout.ContentHeight", hostCode);
         Assert.Contains("layout.FrameWidth", hostCode);
+        Assert.Contains("layout.SafeAreaHeight", hostCode);
+        Assert.Contains("UiPhoneBezelBg", hostCode);
+        Assert.Contains("UiPhoneOuterRim", hostCode);
+        Assert.Contains("UiPhoneInnerRim", hostCode);
+        Assert.Contains("DropShadowEffect", hostCode);
+        Assert.Contains("ScreenCornerRadius", hostCode);
+        Assert.DoesNotContain("NativeWindowRegion", hostCode);
+        Assert.DoesNotContain("SetWindowRgn", hostCode);
+        Assert.DoesNotContain("CreateRoundRectRgn", hostCode);
+        Assert.False(File.Exists(Path.Combine(root, "desktop-win", "NativeWindowRegion.cs")));
 
-        Assert.Contains("Emulation.setTouchEmulationEnabled", manager);
-        Assert.Contains("maxTouchPoints", manager);
-        Assert.Contains("enabled", manager);
+        Assert.Contains("ServicePreviewEmulation.EnableMobileCalls", manager);
+        Assert.Contains("ServicePreviewEmulation.DisableMobileCalls", manager);
+        Assert.Contains("maxTouchPoints", File.ReadAllText(Path.Combine(root, "desktop-win", "ServicePreviewEmulation.cs")));
+        Assert.Contains("setDeviceMetricsOverride", File.ReadAllText(Path.Combine(root, "desktop-win", "ServicePreviewEmulation.cs")));
+        Assert.Contains("setEmitTouchEventsForMouse", File.ReadAllText(Path.Combine(root, "desktop-win", "ServicePreviewEmulation.cs")));
         Assert.Contains("MobileUserAgent", manager);
         Assert.Contains("IsMobileViewport", manager);
 

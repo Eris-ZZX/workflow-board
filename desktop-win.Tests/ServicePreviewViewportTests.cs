@@ -14,22 +14,25 @@ public class ServicePreviewViewportTests
         Assert.Equal(480, layout.Height);
         Assert.Equal(1020, layout.FrameWidth);
         Assert.Equal(480, layout.FrameHeight);
+        Assert.Equal(0, layout.SafeAreaHeight);
     }
 
     [Fact]
-    public void Tall_window_keeps_webview_content_at_390_by_844()
+    public void Tall_window_keeps_phone_screen_at_390_by_844_and_webview_minus_safe_areas()
     {
         var layout = ServicePreviewViewport.Compute(mobile: true, 1020, 960);
         Assert.False(layout.Stretch);
         Assert.True(layout.ShowFrame);
-        Assert.Equal(ServicePreviewViewport.MobileWidth, layout.ContentWidth);
-        Assert.Equal(ServicePreviewViewport.MobileMaxHeight, layout.ContentHeight);
+        Assert.Equal(390, layout.ScreenWidth);
+        Assert.Equal(844, layout.ScreenHeight);
         Assert.Equal(390, layout.ContentWidth);
-        Assert.Equal(844, layout.ContentHeight);
+        Assert.Equal(844 - ServicePreviewViewport.SafeAreaTotal, layout.ContentHeight);
+        Assert.Equal(808, layout.ContentHeight);
+        Assert.Equal(18, layout.SafeAreaHeight);
         Assert.Equal(390 + ServicePreviewViewport.ChromeX, layout.FrameWidth);
         Assert.Equal(844 + ServicePreviewViewport.ChromeY, layout.FrameHeight);
         Assert.True(layout.FrameWidth > layout.ContentWidth);
-        Assert.True(layout.FrameHeight > layout.ContentHeight);
+        Assert.True(layout.FrameHeight > layout.ScreenHeight);
     }
 
     [Fact]
@@ -39,8 +42,10 @@ public class ServicePreviewViewportTests
         Assert.True(layout.ShowFrame);
         Assert.Equal(390, layout.ContentWidth);
         Assert.Equal(500 - ServicePreviewViewport.MobileInset * 2, layout.FrameHeight);
-        Assert.Equal(layout.FrameHeight - ServicePreviewViewport.ChromeY, layout.ContentHeight);
-        Assert.True(layout.ContentHeight < ServicePreviewViewport.MobileMaxHeight);
+        Assert.Equal(layout.FrameHeight - ServicePreviewViewport.ChromeY, layout.ScreenHeight);
+        Assert.Equal(layout.ScreenHeight - ServicePreviewViewport.SafeAreaTotal, layout.ContentHeight);
+        Assert.True(layout.ScreenHeight < ServicePreviewViewport.MobileMaxHeight);
+        Assert.True(layout.ContentHeight < layout.ScreenHeight);
         Assert.True(layout.FrameHeight + ServicePreviewViewport.MobileInset * 2 <= 500);
     }
 
@@ -53,20 +58,34 @@ public class ServicePreviewViewportTests
         Assert.Equal(layout.FrameWidth - ServicePreviewViewport.ChromeX, layout.ContentWidth);
         Assert.True(layout.ContentWidth < ServicePreviewViewport.MobileWidth);
         Assert.Equal(700 - ServicePreviewViewport.MobileInset * 2, layout.FrameHeight);
+        Assert.Equal(layout.FrameHeight - ServicePreviewViewport.ChromeY - ServicePreviewViewport.SafeAreaTotal, layout.ContentHeight);
         Assert.True(layout.FrameWidth + ServicePreviewViewport.MobileInset * 2 <= 360);
     }
 
     [Fact]
-    public void Chrome_insets_keep_the_square_webview_inside_the_rounded_corners()
+    public void Scheme_b_uses_5px_integer_bezel_and_concentric_18_23_radii()
     {
-        var inset = ServicePreviewViewport.MobileFrameBorder
-            + ServicePreviewViewport.MobilePaddingX
-            + ServicePreviewViewport.MobileInnerBorder;
-        var radius = ServicePreviewViewport.MobileCornerRadius;
-        var cornerClearance = radius * (1 - 1 / Math.Sqrt(2));
-        Assert.True(inset > cornerClearance);
-        Assert.Equal(21, ServicePreviewViewport.ChromeX);
-        Assert.Equal(25, ServicePreviewViewport.ChromeY);
+        Assert.Equal(1, ServicePreviewViewport.MobileFrameBorder);
+        Assert.Equal(3, ServicePreviewViewport.MobileBezel);
+        Assert.Equal(ServicePreviewViewport.MobileBezel, ServicePreviewViewport.MobilePadding);
+        Assert.Equal(1, ServicePreviewViewport.MobileInnerBorder);
+        Assert.Equal(5, ServicePreviewViewport.ChromePerSide);
+        Assert.Equal(10, ServicePreviewViewport.ChromeX);
+        Assert.Equal(10, ServicePreviewViewport.ChromeY);
+
+        Assert.Equal(18, ServicePreviewViewport.ScreenCornerRadius);
+        Assert.Equal(19, ServicePreviewViewport.MobileInnerCornerRadius);
+        Assert.Equal(22, ServicePreviewViewport.MobileBezelInnerRadius);
+        Assert.Equal(23, ServicePreviewViewport.MobileCornerRadius);
+        Assert.Equal(
+            ServicePreviewViewport.MobileCornerRadius,
+            ServicePreviewViewport.ScreenCornerRadius + ServicePreviewViewport.ChromePerSide);
+        Assert.Equal(
+            ServicePreviewViewport.MobileBezelInnerRadius,
+            ServicePreviewViewport.MobileCornerRadius - ServicePreviewViewport.MobileFrameBorder);
+        Assert.Equal(18, ServicePreviewViewport.SafeAreaHeight);
+        Assert.Equal(36, ServicePreviewViewport.SafeAreaTotal);
+        Assert.True(ServicePreviewViewport.SafeAreaHeight >= ServicePreviewViewport.ScreenCornerRadius);
     }
 
     [Fact]
@@ -81,6 +100,7 @@ public class ServicePreviewViewportTests
         Assert.Equal(0, mobile.FrameHeight);
         Assert.Equal(0, mobile.ContentWidth);
         Assert.Equal(0, mobile.ContentHeight);
+        Assert.Equal(0, mobile.SafeAreaHeight);
         Assert.True(mobile.ShowFrame);
     }
 }
