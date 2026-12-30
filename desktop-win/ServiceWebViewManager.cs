@@ -141,7 +141,11 @@ public sealed class ServiceWebViewManager : IDisposable
         _hostWidth = width;
         _hostHeight = height;
         foreach (var page in _pages.Values)
+        {
             ApplyHostSizeTo(page.View);
+            if (_mobileViewport)
+                _ = ApplyViewportToPageSafeAsync(page);
+        }
     }
 
     public async Task SetMobileViewportAsync(bool mobile, bool reloadIfLoaded)
@@ -372,13 +376,22 @@ public sealed class ServiceWebViewManager : IDisposable
             _touchEmulationHint = "无法切换 User-Agent：" + FriendlyException(ex);
         }
 
-        var payload = _mobileViewport
-            ? "{\"enabled\":true,\"maxTouchPoints\":5}"
-            : "{\"enabled\":false,\"maxTouchPoints\":1}";
+        var width = ServicePreviewEmulation.ViewportPixels(_hostStretch ? page.View.ActualWidth : _hostWidth);
+        var height = ServicePreviewEmulation.ViewportPixels(_hostStretch ? page.View.ActualHeight : _hostHeight);
+        var calls = _mobileViewport
+            ? ServicePreviewEmulation.EnableMobileCalls(width, height)
+            : ServicePreviewEmulation.DisableMobileCalls();
         try
         {
-            await core.CallDevToolsProtocolMethodAsync("Emulation.setTouchEmulationEnabled", payload)
-                .ConfigureAwait(true);
+            foreach (var call in calls)
+            {
+                if (_mobileViewport
+                    && call.Method == ServicePreviewEmulation.DeviceMetricsOverride
+                    && (width <= 0 || height <= 0))
+                    continue;
+                await core.CallDevToolsProtocolMethodAsync(call.Method, call.ParametersJson)
+                    .ConfigureAwait(true);
+            }
             if (_mobileViewport)
                 _touchEmulationHint = null;
         }
@@ -420,6 +433,12 @@ public sealed class ServiceWebViewManager : IDisposable
         view.Height = _hostHeight;
         view.HorizontalAlignment = HorizontalAlignment.Center;
         view.VerticalAlignment = VerticalAlignment.Center;
+    }
+
+    async Task ApplyViewportToPageSafeAsync(CachedPage page)
+    {
+        try { await ApplyViewportToPageAsync(page).ConfigureAwait(true); }
+        catch { /* size-driven metrics refresh must not break layout */ }
     }
 
     static bool HasNavigated(CachedPage page)

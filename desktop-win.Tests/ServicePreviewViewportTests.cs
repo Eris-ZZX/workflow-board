@@ -57,16 +57,33 @@ public class ServicePreviewViewportTests
     }
 
     [Fact]
-    public void Chrome_insets_keep_the_square_webview_inside_the_rounded_corners()
+    public void Phone_chrome_uses_integer_equal_sides_and_concentric_radii()
     {
-        var inset = ServicePreviewViewport.MobileFrameBorder
-            + ServicePreviewViewport.MobilePaddingX
-            + ServicePreviewViewport.MobileInnerBorder;
+        Assert.Equal(1, ServicePreviewViewport.MobileFrameBorder);
+        Assert.Equal(10, ServicePreviewViewport.MobilePadding);
+        Assert.Equal(ServicePreviewViewport.MobilePadding, ServicePreviewViewport.MobilePaddingX);
+        Assert.Equal(ServicePreviewViewport.MobilePadding, ServicePreviewViewport.MobilePaddingY);
+        Assert.Equal(1, ServicePreviewViewport.MobileInnerBorder);
+        Assert.Equal(12, ServicePreviewViewport.ChromePerSide);
+        Assert.Equal(24, ServicePreviewViewport.ChromeX);
+        Assert.Equal(24, ServicePreviewViewport.ChromeY);
+
+        Assert.Equal(24, ServicePreviewViewport.ScreenCornerRadius);
+        Assert.Equal(25, ServicePreviewViewport.MobileInnerCornerRadius);
+        Assert.Equal(35, ServicePreviewViewport.MobileCornerRadius);
+        Assert.Equal(
+            ServicePreviewViewport.ScreenCornerRadius + ServicePreviewViewport.MobileInnerBorder,
+            ServicePreviewViewport.MobileInnerCornerRadius);
+        Assert.Equal(
+            ServicePreviewViewport.ScreenCornerRadius
+                + ServicePreviewViewport.MobileInnerBorder
+                + ServicePreviewViewport.MobilePadding,
+            ServicePreviewViewport.MobileCornerRadius);
+
+        var inset = ServicePreviewViewport.ChromePerSide;
         var radius = ServicePreviewViewport.MobileCornerRadius;
         var cornerClearance = radius * (1 - 1 / Math.Sqrt(2));
         Assert.True(inset > cornerClearance);
-        Assert.Equal(21, ServicePreviewViewport.ChromeX);
-        Assert.Equal(25, ServicePreviewViewport.ChromeY);
     }
 
     [Fact]

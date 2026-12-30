@@ -102,4 +102,7 @@
     <SolidColorBrush x:Key="UiTypeFeatFg" Color="#D3E3FD" />
     <SolidColorBrush x:Key="UiTypeChoreBg" Color="#3B2764" />
     <SolidColorBrush x:Key="UiTypeChoreFg" Color="#E8DEF8" />
+    <SolidColorBrush x:Key="UiPhoneOuterRim" Color="#525866" />
+    <SolidColorBrush x:Key="UiPhoneBezelBg" Color="#23262D" />
+    <SolidColorBrush x:Key="UiPhoneInnerRim" Color="#14161A" />
 </ResourceDictionary>

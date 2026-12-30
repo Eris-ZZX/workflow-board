@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using Microsoft.Web.WebView2.Wpf;
 
 namespace WorkflowBoard;
 
@@ -12,11 +15,13 @@ public partial class ServiceWebViewHost : UserControl
     string _initialUrl = "";
     string _currentUrl = "";
     bool _mobileViewport;
+    bool _applyingClip;
     PlaceholderKind _placeholder = PlaceholderKind.None;
 
     public ServiceWebViewHost()
     {
         InitializeComponent();
+        WebViewHost.LayoutUpdated += (_, _) => ApplyScreenClip();
         ApplyViewportLayout();
     }
 
@@ -161,16 +166,21 @@ public partial class ServiceWebViewHost : UserControl
             PhoneFrame.BorderThickness = new Thickness(0);
             PhoneFrame.CornerRadius = new CornerRadius(0);
             PhoneFrame.Padding = new Thickness(0);
+            PhoneFrame.Effect = null;
             PhoneFrame.SetResourceReference(Border.BackgroundProperty, "UiCanvas");
+            PhoneFrame.SetResourceReference(Border.BorderBrushProperty, "UiPhoneOuterRim");
             PhoneInner.ClearValue(WidthProperty);
             PhoneInner.ClearValue(HeightProperty);
             PhoneInner.BorderThickness = new Thickness(0);
             PhoneInner.CornerRadius = new CornerRadius(0);
+            PhoneInner.SetResourceReference(Border.BackgroundProperty, "UiCanvas");
+            PhoneInner.SetResourceReference(Border.BorderBrushProperty, "UiPhoneInnerRim");
             WebViewHost.ClearValue(WidthProperty);
             WebViewHost.ClearValue(HeightProperty);
             WebViewHost.HorizontalAlignment = HorizontalAlignment.Stretch;
             WebViewHost.VerticalAlignment = VerticalAlignment.Stretch;
             _manager?.ApplyHostSize(stretch: true, 0, 0);
+            ApplyScreenClip();
             return;
         }
 
@@ -180,31 +190,83 @@ public partial class ServiceWebViewHost : UserControl
         PhoneFrame.VerticalAlignment = VerticalAlignment.Center;
         PhoneFrame.BorderThickness = new Thickness(ServicePreviewViewport.MobileFrameBorder);
         PhoneFrame.CornerRadius = new CornerRadius(ServicePreviewViewport.MobileCornerRadius);
-        PhoneFrame.Padding = new Thickness(
-            ServicePreviewViewport.MobilePaddingX,
-            ServicePreviewViewport.MobilePaddingY,
-            ServicePreviewViewport.MobilePaddingX,
-            ServicePreviewViewport.MobilePaddingY);
-        PhoneFrame.SetResourceReference(Border.BackgroundProperty, "UiTonal");
-        PhoneFrame.SetResourceReference(Border.BorderBrushProperty, "UiStroke");
+        PhoneFrame.Padding = new Thickness(ServicePreviewViewport.MobilePadding);
+        PhoneFrame.SetResourceReference(Border.BackgroundProperty, "UiPhoneBezelBg");
+        PhoneFrame.SetResourceReference(Border.BorderBrushProperty, "UiPhoneOuterRim");
+        PhoneFrame.Effect = new DropShadowEffect
+        {
+            BlurRadius = 28,
+            ShadowDepth = 8,
+            Opacity = 0.22,
+            Direction = 270,
+            Color = Colors.Black,
+        };
 
         var innerWidth = layout.ContentWidth + ServicePreviewViewport.MobileInnerBorder * 2;
         var innerHeight = layout.ContentHeight + ServicePreviewViewport.MobileInnerBorder * 2;
         PhoneInner.Width = innerWidth;
         PhoneInner.Height = innerHeight;
         PhoneInner.BorderThickness = new Thickness(ServicePreviewViewport.MobileInnerBorder);
-        PhoneInner.CornerRadius = new CornerRadius(0);
-        PhoneInner.SetResourceReference(Border.BorderBrushProperty, "UiStroke");
-        PhoneInner.SetResourceReference(Border.BackgroundProperty, "UiCanvas");
+        PhoneInner.CornerRadius = new CornerRadius(ServicePreviewViewport.MobileInnerCornerRadius);
+        PhoneInner.SetResourceReference(Border.BorderBrushProperty, "UiPhoneInnerRim");
+        PhoneInner.SetResourceReference(Border.BackgroundProperty, "UiPhoneInnerRim");
 
         WebViewHost.Width = layout.ContentWidth;
         WebViewHost.Height = layout.ContentHeight;
         WebViewHost.HorizontalAlignment = HorizontalAlignment.Center;
         WebViewHost.VerticalAlignment = VerticalAlignment.Center;
         _manager?.ApplyHostSize(stretch: false, layout.ContentWidth, layout.ContentHeight);
+        ApplyScreenClip();
     }
 
-    void OnNavigationStateChanged(object? sender, EventArgs e) => SyncChromeFromManager();
+    void ApplyScreenClip()
+    {
+        if (WebViewHost is null || _applyingClip) return;
+        _applyingClip = true;
+        try
+        {
+            foreach (var child in WebViewHost.Children)
+            {
+                if (child is not WebView2 view) continue;
+                ApplyScreenClipTo(view);
+            }
+        }
+        finally
+        {
+            _applyingClip = false;
+        }
+    }
+
+    void ApplyScreenClipTo(WebView2 view)
+    {
+        IntPtr hwnd;
+        try { hwnd = view.Handle; }
+        catch { return; }
+        if (hwnd == IntPtr.Zero) return;
+
+        if (!_mobileViewport || view.Visibility != Visibility.Visible)
+        {
+            NativeWindowRegion.Clear(hwnd);
+            return;
+        }
+
+        var dpi = VisualTreeHelper.GetDpi(view);
+        var width = view.ActualWidth > 0 ? view.ActualWidth : view.Width;
+        var height = view.ActualHeight > 0 ? view.ActualHeight : view.Height;
+        NativeWindowRegion.ApplyRounded(
+            hwnd,
+            width,
+            height,
+            ServicePreviewViewport.ScreenCornerRadius,
+            dpi.DpiScaleX,
+            dpi.DpiScaleY);
+    }
+
+    void OnNavigationStateChanged(object? sender, EventArgs e)
+    {
+        SyncChromeFromManager();
+        ApplyScreenClip();
+    }
 
     void OnManagerOpenExternal(object? sender, string url) => OpenExternalRequested?.Invoke(this, url);
 

@@ -35,13 +35,22 @@ public class ServicePreviewChromeRegressionTests
 
         var hostCode = File.ReadAllText(Path.Combine(root, "desktop-win", "ServiceWebViewHost.xaml.cs"));
         Assert.Contains("MobileFrameBorder", hostCode);
-        Assert.Contains("MobilePaddingX", hostCode);
+        Assert.Contains("MobilePadding", hostCode);
         Assert.Contains("layout.ContentWidth", hostCode);
         Assert.Contains("layout.FrameWidth", hostCode);
+        Assert.Contains("UiPhoneBezelBg", hostCode);
+        Assert.Contains("UiPhoneOuterRim", hostCode);
+        Assert.Contains("UiPhoneInnerRim", hostCode);
+        Assert.Contains("DropShadowEffect", hostCode);
+        Assert.Contains("NativeWindowRegion.ApplyRounded", hostCode);
+        Assert.Contains("NativeWindowRegion.Clear", hostCode);
+        Assert.Contains("ScreenCornerRadius", hostCode);
 
-        Assert.Contains("Emulation.setTouchEmulationEnabled", manager);
-        Assert.Contains("maxTouchPoints", manager);
-        Assert.Contains("enabled", manager);
+        Assert.Contains("ServicePreviewEmulation.EnableMobileCalls", manager);
+        Assert.Contains("ServicePreviewEmulation.DisableMobileCalls", manager);
+        Assert.Contains("maxTouchPoints", File.ReadAllText(Path.Combine(root, "desktop-win", "ServicePreviewEmulation.cs")));
+        Assert.Contains("setDeviceMetricsOverride", File.ReadAllText(Path.Combine(root, "desktop-win", "ServicePreviewEmulation.cs")));
+        Assert.Contains("setEmitTouchEventsForMouse", File.ReadAllText(Path.Combine(root, "desktop-win", "ServicePreviewEmulation.cs")));
         Assert.Contains("MobileUserAgent", manager);
         Assert.Contains("IsMobileViewport", manager);
 

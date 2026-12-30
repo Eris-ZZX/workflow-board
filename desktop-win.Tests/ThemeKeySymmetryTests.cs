@@ -26,6 +26,9 @@ public class ThemeKeySymmetryTests
         Assert.Contains("UiTypeFeatFg", light);
         Assert.Contains("UiTypeChoreBg", light);
         Assert.Contains("UiTypeChoreFg", light);
+        Assert.Contains("UiPhoneOuterRim", light);
+        Assert.Contains("UiPhoneBezelBg", light);
+        Assert.Contains("UiPhoneInnerRim", light);
         Assert.Equal(light.Count, light.Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(dark.Count, dark.Distinct(StringComparer.Ordinal).Count());
     }

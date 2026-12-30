@@ -3,21 +3,25 @@ namespace WorkflowBoard;
 /// <summary>
 /// Pure layout math for the embedded service preview: desktop fill versus a
 /// centered phone viewport whose WebView2 content stays 390×844 while the
-/// outer frame adds border, padding, and the square inner stroke.
+/// outer frame adds an integer outer rim, equal bezel padding, and inner rim.
 /// </summary>
 public static class ServicePreviewViewport
 {
     public const double MobileWidth = 390;
     public const double MobileMaxHeight = 844;
     public const double MobileInset = 12;
-    public const double MobileFrameBorder = 1.5;
-    public const double MobilePaddingX = 8;
-    public const double MobilePaddingY = 10;
+    public const double MobileFrameBorder = 1;
+    public const double MobilePadding = 10;
+    public const double MobilePaddingX = MobilePadding;
+    public const double MobilePaddingY = MobilePadding;
     public const double MobileInnerBorder = 1;
-    public const double MobileCornerRadius = 20;
+    public const double ScreenCornerRadius = 24;
+    public const double MobileInnerCornerRadius = 25;
+    public const double MobileCornerRadius = 35;
 
-    public static double ChromeX => (MobileFrameBorder + MobilePaddingX + MobileInnerBorder) * 2;
-    public static double ChromeY => (MobileFrameBorder + MobilePaddingY + MobileInnerBorder) * 2;
+    public static double ChromePerSide => MobileFrameBorder + MobilePadding + MobileInnerBorder;
+    public static double ChromeX => ChromePerSide * 2;
+    public static double ChromeY => ChromePerSide * 2;
 
     public static ServicePreviewViewportLayout Compute(bool mobile, double containerWidth, double containerHeight)
     {
